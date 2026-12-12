@@ -1,0 +1,1152 @@
+
+.income-page {
+  width: 100%;
+  min-height: 100vh;
+  padding: 40px 28px 36px;
+  font-family: "Plus Jakarta Sans", system-ui, sans-serif;
+}
+
+.income-hero {
+  margin-bottom: 22px;
+}
+
+.income-eyebrow {
+  margin: 0 0 8px;
+  color: #ef233c;
+  font-size: 10px;
+  font-weight: 950;
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+}
+
+.income-hero h2 {
+  margin: 0;
+  color: #111827;
+  font-family: "Birthstone", cursive;
+  font-size: 58px;
+  font-weight: 500;
+  letter-spacing: -0.045em;
+}
+
+.income-hero span {
+  display: block;
+  margin-top: 8px;
+  color: #64748b;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.income-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 350px;
+  gap: 18px;
+  align-items: start;
+}
+
+.income-main,
+.income-side {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.income-card {
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.88);
+  box-shadow:
+    rgba(60, 64, 67, 0.22) 0px 1px 2px,
+    rgba(60, 64, 67, 0.12) 0px 2px 6px;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+.income-strip {
+  margin-bottom: 24px;
+  padding: 19px 23px;
+  border-radius: 5px;
+  background: #fff;
+  box-shadow: rgba(0, 0, 0, .16) 0 1px 2px, rgba(0, 0, 0, .12) 0 8px 22px, rgba(255, 255, 255, .12) 0 0 0 1px inset;
+  container-type: inline-size;
+}
+
+.income-strip__body {
+  display: grid;
+  grid-template-columns: minmax(150px, 1.1fr) repeat(4, minmax(0, 1fr));
+  align-items: center;
+  gap: 22px;
+}
+
+.income-strip__body > * { min-width: 0; }
+.income-strip small { display: block; color: #718096; font-size: 10px; font-weight: 850; letter-spacing: .07em; }
+.income-strip__title small { color: #ef4040; font-size: 9px; letter-spacing: .14em; }
+.income-strip__title h3 { margin: 5px 0 0; color: #253247; font-size: 17px; font-weight: 900; }
+.income-strip__title span,
+.income-strip__metric span { display: block; margin-top: 5px; color: #718096; font-size: 10px; font-weight: 700; line-height: 1.35; }
+.income-strip__metric strong { display: block; margin-top: 6px; color: #253247; font-size: clamp(18px, 1.55vw, 22px); line-height: 1.2; font-weight: 900; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+
+@container (max-width: 1050px) {
+  .income-strip__body { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
+  .income-strip__title { grid-column: 1 / -1; }
+}
+
+@container (max-width: 620px) {
+  .income-strip__body { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 22px; }
+}
+
+.income-card {
+  padding: 18px;
+}
+
+.income-card__header,
+.income-table-header,
+.income-side-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.income-card__title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.income-card__title > svg {
+  color: #ef233c;
+}
+
+.income-card h3,
+.income-table-header h3,
+.income-side-header h3 {
+  margin: 0;
+  color: #111827;
+  font-size: 17px;
+  font-weight: 950;
+  letter-spacing: -0.035em;
+}
+
+.income-card__title span,
+.income-table-header span,
+.income-side-header span {
+  display: block;
+  margin-top: 4px;
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 750;
+}
+
+.income-table-header b {
+  color: #ef233c;
+  font-weight: 950;
+}
+
+.income-form-grid {
+  margin-top: 16px;
+
+  display: grid;
+  grid-template-columns: 1.05fr 1.7fr 0.8fr 0.85fr 175px;
+  gap: 12px;
+  align-items: end;
+}
+
+.income-field {
+  display: grid;
+  gap: 7px;
+}
+
+.income-field span {
+  color: #475569;
+  font-size: 10px;
+  font-weight: 900;
+}
+
+.income-field input,
+.income-field select,
+.income-money-input,
+.income-date-input,
+.income-filter-btn,
+.income-filter-select,
+.income-search {
+  height: 38px;
+  border: 1px solid rgba(226, 232, 240, 0.95);
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.94);
+  color: #111827;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  outline: none;
+}
+
+.income-field input,
+.income-field select {
+  padding: 0 12px;
+}
+
+.income-money-input,
+.income-date-input,
+.income-filter-select,
+.income-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+}
+
+.income-money-input input,
+.income-date-input input,
+.income-filter-select select,
+.income-search input {
+  width: 100%;
+  border: 0;
+  outline: none;
+  background: transparent;
+  font: inherit;
+}
+
+.income-save-btn {
+  height: 38px;
+
+  border: 0;
+  border-radius: 5px;
+
+  background: #ef233c;
+  color: #ffffff;
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+
+  font-size: 12px;
+  font-weight: 950;
+  cursor: pointer;
+
+  box-shadow: 0 14px 26px rgba(239, 35, 60, 0.22);
+}
+
+.income-save-btn:hover {
+  background: #dc1430;
+}
+
+.income-table-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.income-filter-btn {
+  padding: 0 12px;
+
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+
+  cursor: pointer;
+}
+
+.income-filter-select {
+  min-width: 175px;
+}
+
+.income-filter-select select {
+  appearance: none;
+  cursor: pointer;
+}
+
+.income-search {
+  width: 220px;
+}
+
+.income-table-wrap {
+  margin-top: 15px;
+  overflow-x: auto;
+}
+
+.income-table {
+  width: 100%;
+  min-width: 940px;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.income-table th {
+  height: 38px;
+  padding: 0 10px;
+
+  color: #64748b;
+  font-size: 10px;
+  font-weight: 950;
+  text-align: left;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.income-table td {
+  height: 52px;
+  padding: 8px 10px;
+
+  color: #111827;
+  font-size: 12px;
+  font-weight: 750;
+
+  border-bottom: 1px solid rgba(226, 232, 240, 0.75);
+}
+
+.income-table tbody tr:hover {
+  background: rgba(239, 35, 60, 0.025);
+}
+
+.income-date-cell {
+  display: grid;
+  gap: 3px;
+}
+
+.income-date-cell strong {
+  color: #111827;
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.income-date-cell span {
+  color: #64748b;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.income-pill {
+  min-width: 118px;
+  height: 26px;
+  padding: 0 9px;
+
+  border-radius: 999px;
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+
+  font-size: 10px;
+  font-weight: 950;
+}
+
+.income-pill--cash,
+.income-activity__icon.income-pill--cash {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.income-pill--transfer,
+.income-activity__icon.income-pill--transfer {
+  background: #dbeafe;
+  color: #2563eb;
+}
+
+.income-pill--py,
+.income-activity__icon.income-pill--py {
+  background: #ffe4e6;
+  color: #ef233c;
+}
+
+.income-py-icon {
+  font-weight: 950;
+}
+
+.income-description {
+  color: #111827;
+  font-size: 12px;
+  font-weight: 850;
+}
+
+.income-amount {
+  color: #111827;
+  font-size: 13px;
+  font-weight: 950;
+}
+
+.income-status {
+  min-width: 92px;
+  height: 25px;
+  padding: 0 9px;
+
+  border-radius: 999px;
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  font-size: 10px;
+  font-weight: 950;
+}
+
+.income-status--success {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.income-status--pending {
+  background: #ffedd5;
+  color: #f97316;
+}
+
+.income-action-btn {
+  width: 31px;
+  height: 31px;
+
+  border: 1px solid #e2e8f0;
+  border-radius: 9px;
+
+  background: #ffffff;
+  color: #111827;
+
+  display: grid;
+  place-items: center;
+
+  cursor: pointer;
+}
+
+.income-table-footer {
+  margin-top: 12px;
+
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.income-table-footer span {
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.income-pagination {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.income-pagination button {
+  width: 31px;
+  height: 31px;
+
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+
+  background: #ffffff;
+  color: #111827;
+
+  font-size: 12px;
+  font-weight: 850;
+  cursor: pointer;
+}
+
+.income-pagination button.active {
+  background: #ef233c;
+  border-color: #ef233c;
+  color: #ffffff;
+}
+
+.income-donut-area {
+  margin-top: 18px;
+  display: grid;
+  gap: 18px;
+}
+
+.income-donut {
+  width: 165px;
+  height: 165px;
+
+  margin: 0 auto;
+  border-radius: 999px;
+
+  display: grid;
+  place-items: center;
+
+  position: relative;
+}
+
+.income-donut::after {
+  content: "";
+  position: absolute;
+  inset: 38px;
+  border-radius: inherit;
+  background: #ffffff;
+}
+
+.income-donut div {
+  position: relative;
+  z-index: 1;
+  text-align: center;
+}
+
+.income-donut span {
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 850;
+}
+
+.income-donut strong {
+  display: block;
+  margin-top: 5px;
+  color: #111827;
+  font-size: 15px;
+  font-weight: 950;
+}
+
+.income-chart-list {
+  display: grid;
+  gap: 12px;
+}
+
+.income-chart-list div {
+  display: grid;
+  grid-template-columns: 10px 1fr auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.income-chart-list p {
+  margin: 0;
+  color: #111827;
+  font-size: 12px;
+  font-weight: 850;
+}
+
+.income-chart-list strong {
+  color: #111827;
+  font-size: 12px;
+  font-weight: 950;
+}
+
+.income-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+}
+
+.income-dot--transfer {
+  background: #16a34a;
+}
+
+.income-dot--cash {
+  background: #22c55e;
+}
+
+.income-dot--py {
+  background: #ef233c;
+}
+
+.income-activity-list {
+  margin-top: 14px;
+  display: grid;
+}
+
+.income-activity {
+  min-height: 62px;
+  padding: 11px 0;
+
+  display: grid;
+  grid-template-columns: 38px 1fr auto;
+  gap: 10px;
+  align-items: center;
+
+  border-bottom: 1px solid rgba(226, 232, 240, 0.75);
+}
+
+.income-activity:last-child {
+  border-bottom: 0;
+}
+
+.income-activity__icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 13px;
+
+  display: grid;
+  place-items: center;
+}
+
+.income-activity strong {
+  display: block;
+  color: #111827;
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.income-activity span {
+  display: block;
+  margin-top: 4px;
+  color: #64748b;
+  font-size: 10.5px;
+  font-weight: 750;
+}
+
+.income-activity b {
+  display: block;
+  color: #111827;
+  font-size: 12px;
+  font-weight: 950;
+  text-align: right;
+}
+
+.income-activity small {
+  display: block;
+  margin-top: 4px;
+  color: #64748b;
+  font-size: 10px;
+  font-weight: 800;
+  text-align: right;
+}
+
+.income-link-btn {
+  margin-top: 12px;
+  height: 34px;
+
+  border: 0;
+  background: transparent;
+  color: #ef233c;
+
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+
+  font-size: 12px;
+  font-weight: 950;
+  cursor: pointer;
+}
+
+/* FILTROS SUPERIORES */
+
+.income-period-filters {
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.income-range-actions {
+  height: 38px;
+  padding: 4px;
+
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.86);
+  border: 0 solid rgba(226, 232, 240, 0.9);
+
+  display: flex;
+  align-items: center;
+  gap: 4px;
+
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.07);
+}
+
+.income-range-actions button {
+  height: 29px;
+  padding: 0 13px;
+
+  border: 0;
+  border-radius: 10px;
+
+  background: transparent;
+  color: #64748b;
+
+  font-size: 12px;
+  font-weight: 900;
+
+  cursor: pointer;
+
+  transition:
+    transform 0.18s ease,
+    background 0.18s ease,
+    color 0.18s ease,
+    box-shadow 0.18s ease;
+}
+
+.income-range-actions button:hover {
+  color: #ef233c;
+  background: rgba(239, 35, 60, 0.07);
+}
+
+.income-range-actions button.active {
+  color: #ffffff;
+  background: linear-gradient(135deg, #ef233c, #d90429);
+  box-shadow: 0 12px 26px rgba(239, 35, 60, 0.28);
+  transform: translateY(-1px);
+}
+
+.income-date-filter {
+  height: 38px;
+  padding: 0 11px;
+
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.88);
+  border: 0 solid rgba(226, 232, 240, 0.95);
+
+  color: #475569;
+
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.07);
+
+  transition:
+    transform 0.18s ease,
+    box-shadow 0.18s ease,
+    background 0.18s ease;
+}
+
+.income-date-filter:hover {
+  transform: translateY(-1px);
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 14px 28px rgba(15, 23, 42, 0.1);
+}
+
+.income-date-filter input {
+  border: 0;
+  outline: 0;
+  background: transparent;
+
+  color: #111827;
+
+  font-size: 12px;
+  font-weight: 850;
+
+  cursor: pointer;
+}
+
+.income-date-filter svg {
+  flex: 0 0 auto;
+  color: #64748b;
+}
+
+.income-hero {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  flex-wrap: wrap;
+}
+
+.income-hero > div:first-child {
+  min-width: 260px;
+}
+
+/* =========================================================
+   MODO OSCURO - INGRESOS
+========================================================= */
+
+body.dark-mode .income-page {
+  color: #dbe4ee;
+}
+
+body.dark-mode .income-eyebrow {
+  color: #ff6b6b;
+}
+
+body.dark-mode .income-hero h2 {
+  color: #f8fafc;
+  text-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+}
+
+body.dark-mode .income-hero span {
+  color: #94a3b8;
+}
+
+/* CARDS / RESUMEN */
+
+body.dark-mode .income-card {
+  background:
+    linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.035),
+      rgba(255, 255, 255, 0.012)
+    ),
+    #121821;
+
+  border: 1px solid rgba(255, 255, 255, 0.07);
+
+  box-shadow:
+    0 16px 34px rgba(0, 0, 0, 0.34),
+    inset 0 1px 0 rgba(255, 255, 255, 0.035);
+}
+
+body.dark-mode .income-card h3,
+body.dark-mode .income-table-header h3,
+body.dark-mode .income-side-header h3 {
+  color: #f8fafc;
+}
+
+body.dark-mode .income-strip { background: #151e29; box-shadow: 0 22px 46px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .035); }
+body.dark-mode .income-strip small,
+body.dark-mode .income-strip span { color: #b4c1d1; }
+body.dark-mode .income-strip__title small { color: #ff8b91; }
+body.dark-mode .income-strip__title h3,
+body.dark-mode .income-strip__metric strong { color: #e8eef6; }
+
+body.dark-mode .income-card__title span,
+body.dark-mode .income-table-header span,
+body.dark-mode .income-side-header span {
+  color: #94a3b8;
+}
+
+body.dark-mode .income-table-header b,
+body.dark-mode .income-card__title > svg {
+  color: #ff6b6b;
+}
+
+/* INPUTS / FILTERS */
+
+body.dark-mode .income-field span {
+  color: #94a3b8;
+}
+
+body.dark-mode .income-field input,
+body.dark-mode .income-field select,
+body.dark-mode .income-money-input,
+body.dark-mode .income-date-input,
+body.dark-mode .income-filter-btn,
+body.dark-mode .income-filter-select,
+body.dark-mode .income-search,
+body.dark-mode .income-range-actions,
+body.dark-mode .income-date-filter {
+  background:
+    linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.026),
+      rgba(255, 255, 255, 0.01)
+    ),
+    #0f1620;
+
+  color: #f8fafc;
+  border-color: rgba(255, 255, 255, 0.08);
+
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.035),
+    0 8px 18px rgba(0, 0, 0, 0.18);
+}
+
+body.dark-mode .income-money-input input,
+body.dark-mode .income-date-input input,
+body.dark-mode .income-filter-select select,
+body.dark-mode .income-search input,
+body.dark-mode .income-date-filter input {
+  color: #f8fafc;
+}
+
+body.dark-mode .income-field input::placeholder,
+body.dark-mode .income-search input::placeholder,
+body.dark-mode .income-money-input input::placeholder {
+  color: #64748b;
+}
+
+body.dark-mode .income-field select option,
+body.dark-mode .income-filter-select select option {
+  background: #121821;
+  color: #f8fafc;
+}
+
+body.dark-mode .income-date-filter svg {
+  color: #94a3b8;
+}
+
+body.dark-mode .income-range-actions button {
+  color: #94a3b8;
+}
+
+body.dark-mode .income-range-actions button:hover {
+  color: #ff8a8a;
+  background: rgba(243, 67, 67, 0.1);
+}
+
+body.dark-mode .income-range-actions button.active {
+  color: #ffffff;
+  background: linear-gradient(135deg, #f34343, #b91c1c);
+  box-shadow:
+    0 12px 26px rgba(243, 67, 67, 0.26),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+body.dark-mode .income-date-filter:hover {
+  background:
+    linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.04),
+      rgba(255, 255, 255, 0.014)
+    ),
+    #121821;
+
+  box-shadow:
+    0 14px 28px rgba(0, 0, 0, 0.32),
+    inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+/* BOTONES */
+
+body.dark-mode .income-save-btn {
+  background: #f34343;
+  color: #ffffff;
+  box-shadow: 0 14px 28px rgba(243, 67, 67, 0.24);
+}
+
+body.dark-mode .income-save-btn:hover {
+  background: #ff5a5a;
+  box-shadow: 0 18px 34px rgba(243, 67, 67, 0.34);
+}
+
+body.dark-mode .income-action-btn {
+  background: #0f1620;
+  color: #cbd5e1;
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+body.dark-mode .income-action-btn:hover {
+  color: #ff8a8a;
+  border-color: rgba(243, 67, 67, 0.34);
+}
+
+/* TABLE */
+
+body.dark-mode .income-table th {
+  color: #ffffff;
+  border-bottom-color: rgba(255, 255, 255, 0.08);
+}
+
+body.dark-mode .income-table td {
+  color: #dbe4ee;
+  border-bottom-color: rgba(255, 255, 255, 0.07);
+}
+
+body.dark-mode .income-table tbody tr:hover {
+  background: rgba(243, 67, 67, 0.07);
+}
+
+body.dark-mode .income-date-cell strong,
+body.dark-mode .income-description,
+body.dark-mode .income-amount {
+  color: #f8fafc;
+}
+
+body.dark-mode .income-date-cell span {
+  color: #ffffff;
+}
+
+/* PILLS */
+
+body.dark-mode .income-pill,
+body.dark-mode .income-status {
+  border: 1px solid transparent;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.04),
+    0 8px 16px rgba(0, 0, 0, 0.16);
+}
+
+body.dark-mode .income-pill--cash,
+body.dark-mode .income-activity__icon.income-pill--cash {
+  background: rgba(16, 185, 129, 0.16);
+  color: #6ee7b7;
+  border-color: rgba(16, 185, 129, 0.34);
+}
+
+body.dark-mode .income-pill--transfer,
+body.dark-mode .income-activity__icon.income-pill--transfer {
+  background: rgba(59, 130, 246, 0.16);
+  color: #93c5fd;
+  border-color: rgba(59, 130, 246, 0.34);
+}
+
+body.dark-mode .income-pill--py,
+body.dark-mode .income-activity__icon.income-pill--py {
+  background: rgba(239, 68, 68, 0.16);
+  color: #fca5a5;
+  border-color: rgba(239, 68, 68, 0.34);
+}
+
+body.dark-mode .income-status--success {
+  background: rgba(16, 185, 129, 0.16);
+  color: #6ee7b7;
+  border-color: rgba(16, 185, 129, 0.34);
+}
+
+body.dark-mode .income-status--pending {
+  background: rgba(249, 115, 22, 0.16);
+  color: #fdba74;
+  border-color: rgba(249, 115, 22, 0.34);
+}
+
+/* FOOTER / PAGINATION */
+
+body.dark-mode .income-table-footer span {
+  color: #94a3b8;
+}
+
+body.dark-mode .income-pagination button {
+  background: #0f1620;
+  color: #cbd5e1;
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+body.dark-mode .income-pagination button.active {
+  background: #f34343;
+  border-color: #f34343;
+  color: #ffffff;
+  box-shadow: 0 10px 22px rgba(243, 67, 67, 0.22);
+}
+
+/* DONUT / CHART */
+
+body.dark-mode .income-donut {
+  filter: drop-shadow(0 18px 34px rgba(0, 0, 0, 0.34));
+}
+
+body.dark-mode .income-donut::after {
+  background: #121821;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.08),
+    0 8px 20px rgba(0, 0, 0, 0.28);
+}
+
+body.dark-mode .income-donut span {
+  color: #94a3b8;
+}
+
+body.dark-mode .income-donut strong {
+  color: #f8fafc;
+}
+
+body.dark-mode .income-chart-list p,
+body.dark-mode .income-chart-list strong {
+  color: #f8fafc;
+}
+
+body.dark-mode .income-dot--transfer {
+  background: #22c55e;
+  box-shadow: 0 0 10px rgba(34, 197, 94, 0.3);
+}
+
+body.dark-mode .income-dot--cash {
+  background: #6ee7b7;
+  box-shadow: 0 0 10px rgba(110, 231, 183, 0.3);
+}
+
+body.dark-mode .income-dot--py {
+  background: #f34343;
+  box-shadow: 0 0 10px rgba(243, 67, 67, 0.35);
+}
+
+/* ACTIVITY */
+
+body.dark-mode .income-activity {
+  border-bottom-color: rgba(255, 255, 255, 0.07);
+}
+
+body.dark-mode .income-activity strong,
+body.dark-mode .income-activity b {
+  color: #f8fafc;
+}
+
+body.dark-mode .income-activity span,
+body.dark-mode .income-activity small {
+  color: #94a3b8;
+}
+
+body.dark-mode .income-activity__icon.income-pill--cash,
+body.dark-mode .income-activity__icon.income-pill--transfer,
+body.dark-mode .income-activity__icon.income-pill--py {
+  border-radius: 13px;
+}
+
+body.dark-mode .income-link-btn {
+  color: #ff8a8a;
+}
+
+body.dark-mode .income-link-btn:hover {
+  color: #ffb4b4;
+}
+
+/* RESPONSIVE FILTROS */
+
+@media (max-width: 900px) {
+  .income-period-filters {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .income-range-actions {
+    width: 100%;
+    overflow-x: auto;
+  }
+
+  .income-range-actions button {
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 640px) {
+  .income-date-filter {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .income-date-filter input {
+    width: 100%;
+  }
+}
+
+@media (max-width: 1400px) {
+  .income-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .income-side {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (max-width: 1150px) {
+  .income-form-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .income-save-btn {
+    grid-column: span 2;
+  }
+}
+
+@media (max-width: 760px) {
+  .income-page {
+    padding: 20px 18px 30px;
+  }
+
+  .income-side,
+  .income-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .income-save-btn {
+    grid-column: auto;
+  }
+
+  .income-table-header,
+  .income-card__header,
+  .income-side-header {
+    flex-direction: column;
+  }
+
+  .income-search,
+  .income-filter-select,
+  .income-filter-btn {
+    width: 100%;
+  }
+
+  .income-table-footer {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
