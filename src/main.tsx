@@ -7,24 +7,17 @@ import "goey-toast/styles.css";
 
 import { registerSW } from "virtual:pwa-register";
 
-if ("serviceWorker" in navigator) {
-  let actualizandoAplicacion = false;
-
-  navigator.serviceWorker.addEventListener("controllerchange", () => {
-    if (actualizandoAplicacion) return;
-
-    actualizandoAplicacion = true;
-    window.location.reload();
-  });
-}
-
 registerSW({
   immediate: true,
   onRegisteredSW(_serviceWorkerUrl, registration) {
     if (!registration) return;
 
     window.setInterval(() => {
-      void registration.update();
+      if (navigator.onLine) {
+        void registration.update().catch((error: unknown) => {
+          console.warn("No se pudo comprobar la actualización de Bien Criollas.", error);
+        });
+      }
     }, 15 * 60 * 1000);
   },
 });

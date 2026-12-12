@@ -14,7 +14,8 @@ import { useEffect, useState } from "react";
 import { gooeyToast } from "goey-toast";
 import { TOAST_RAPIDO_TIMING } from "../config/toast";
 
-import OrderDetailDrawer from "./OrderDetailDrawer";
+import PedidosKanban from "./PedidosKanban";
+import OrderDetailDialog from "./OrderDetailDialog";
 import DeliveryEtaCountdown from "./DeliveryEtaCountdown";
 import DeliveryEtaDialog from "./DeliveryEtaDialog";
 import PaymentStatusBadge from "./PaymentStatusBadge";
@@ -66,6 +67,10 @@ export type Pedido = {
 type PedidosTableProps = {
   pedidos: Pedido[];
   loading?: boolean;
+  board: boolean;
+  busyOrders: ReadonlySet<number>;
+  boardError: string;
+  onRetry: () => void;
   estadoActivo: EstadoBackend;
   onNextStatus: (pedido: Pedido) => void;
   onDeletePedido: (idPedido: number) => void;
@@ -127,8 +132,8 @@ function puedeEditarPedido(estado: Pedido["estado"]) {
 }
 
 function getNextStatusLabel(estado: Pedido["estado"]) {
-  if (estado === "Pendiente") return "Pasar a preparación";
-  if (estado === "Preparado") return "Marcar como entregado";
+  if (estado === "Pendiente") return "Marcar preparado";
+  if (estado === "Preparado") return "Marcar entregado";
   return "Ver detalle";
 }
 
@@ -228,6 +233,7 @@ function getSchedulePresentation(pedido: Pedido, now: number) {
 function PedidosTable({
   pedidos,
   loading = false,
+  board, busyOrders, boardError, onRetry,
   estadoActivo,
   onNextStatus,
   onDeletePedido,
@@ -240,8 +246,6 @@ function PedidosTable({
   editingId = null,
 }: PedidosTableProps) {
   const [selectedPedido, setSelectedPedido] = useState<Pedido | null>(null);
-  const [detalleItems, setDetalleItems] = useState<Pedido["items"]>([]);
-  const [loadingDetail, setLoadingDetail] = useState(false);
   const [printingId, setPrintingId] = useState<number | null>(null);
   const [etaPedido, setEtaPedido] = useState<Pedido | null>(null);
   const [etaPlayback, setEtaPlayback] = useState<Record<number, DeliveryEtaPlayback>>({});
@@ -275,37 +279,6 @@ function PedidosTable({
     setNow(clickedAt);
   }
 
-  const totalItems = (detalleItems ?? []).reduce(
-    (acc, item) => acc + item.cantidad,
-    0
-  );
-  async function abrirDetalle(pedido: Pedido) {
-    try {
-      setSelectedPedido(pedido);
-      setDetalleItems([]);
-      setLoadingDetail(true);
-
-      const detalle = await onLoadDetail(pedido.id);
-      setDetalleItems(detalle ?? []);
-    } catch (error) {
-      console.error(error);
-      setDetalleItems([]);
-      gooeyToast.error("No se pudo cargar el detalle", {
-        description: `No se pudo obtener la información del pedido #${pedido.id}.`,
-        timing: TOAST_RAPIDO_TIMING,
-        showTimestamp: false,
-      });
-    } finally {
-      setLoadingDetail(false);
-    }
-  }
-
-  function cerrarDetalle() {
-    setSelectedPedido(null);
-    setDetalleItems([]);
-    setLoadingDetail(false);
-  }
-
   async function imprimirComanda(pedido: Pedido) {
     if (printingId === pedido.id) return;
 
@@ -336,8 +309,55 @@ function PedidosTable({
     }
   }
 
+  function renderHorario(pedido: Pedido) {
+    const esPedidosYa = isPedidosYa(pedido);
+    const horarioPedido = getHorarioPedido(pedido.horario);
+    const editableEta = canEditDeliveryEta(pedido);
+    const etaClock = getDeliveryEtaClock(pedido.fechaHoraEstimadaDelivery ?? "", now, etaPlayback[pedido.id]);
+    const etaPresentation = getDeliveryEtaPresentation(pedido.fechaHoraEstimadaDelivery, etaClock.now);
+    const hasEta = etaPresentation !== null;
+
+    return editableEta ? (
+      <span className="orders-eta-controls orders-mobile-card__eta">
+        {hasEta && etaPresentation.tone === "finished" ? (
+          <DeliveryEtaCountdown fechaHoraEstimadaDelivery={pedido.fechaHoraEstimadaDelivery} now={etaClock.now} />
+        ) : hasEta ? (
+          <button
+            type="button"
+            className="orders-eta-trigger"
+            onClick={() => handleEtaPauseClick(pedido)}
+            aria-pressed={etaClock.paused}
+            title={etaClock.paused ? "Reanudar cronómetro" : "Pausar cronómetro"}
+            aria-label={`${etaPresentation.description}. ${etaClock.paused ? "Reanudar" : "Pausar"} cronómetro del pedido #${pedido.id}`}
+          >
+            <DeliveryEtaCountdown fechaHoraEstimadaDelivery={pedido.fechaHoraEstimadaDelivery} now={etaClock.now} />
+            {etaClock.paused && <Pause size={11} aria-hidden="true" />}
+          </button>
+        ) : (
+          <span className="orders-delivery-eta--empty">Sin ETA</span>
+        )}
+        <button type="button" className="orders-eta-edit" onClick={() => setEtaPedido(pedido)} title="Editar tiempo estimado del delivery" aria-label={`Editar tiempo estimado del delivery del pedido #${pedido.id}`}>
+          <Pencil size={12} aria-hidden="true" />
+        </button>
+      </span>
+    ) : (
+      <span>
+        <Clock3 size={15} />
+        {esPedidosYa && !hasEta ? "Sin ETA" : horarioPedido}
+      </span>
+    );
+  }
+
   return (
     <>
+      {board ? <PedidosKanban
+        pedidos={pedidos} loading={loading} error={boardError} onRetry={onRetry}
+        busyOrders={busyOrders} printingId={printingId} editingId={editingId}
+        updatingPaymentId={updatingPaymentId} onLoadDetail={onLoadDetail}
+        onOpen={setSelectedPedido} onPrint={imprimirComanda} onEdit={onEditPedido}
+        onAdvance={onNextStatus} onCancel={onDeletePedido} onPayment={onChangePayment}
+        onPaid={onChangePaymentStatus} renderHorario={renderHorario} formatPrice={formatPrice}
+      /> : <>
       <div className="orders-mobile-list">
         {loading ? (
           <div className="orders-mobile-state">
@@ -349,12 +369,6 @@ function PedidosTable({
             const puedeCancelar = puedeCancelarPedido(pedido.estado);
             const esPedidosYa = isPedidosYa(pedido);
             const numeroPedidoExterno = getNumeroPedidoExterno(pedido);
-            const horarioPedido = getHorarioPedido(pedido.horario);
-            const editableEta = canEditDeliveryEta(pedido);
-            const etaClock = getDeliveryEtaClock(pedido.fechaHoraEstimadaDelivery ?? "", now, etaPlayback[pedido.id]);
-            const etaPresentation = getDeliveryEtaPresentation(pedido.fechaHoraEstimadaDelivery, etaClock.now);
-            const hasEta = etaPresentation !== null;
-
             return (
               <article
                 key={pedido.id}
@@ -363,41 +377,13 @@ function PedidosTable({
               >
                 <div className="orders-mobile-card__topline">
                   <strong>Pedido #{pedido.id}</strong>
-                  {editableEta ? (
-                    <span className="orders-eta-controls orders-mobile-card__eta">
-                      {hasEta && etaPresentation.tone === "finished" ? (
-                        <DeliveryEtaCountdown fechaHoraEstimadaDelivery={pedido.fechaHoraEstimadaDelivery} now={etaClock.now} />
-                      ) : hasEta ? (
-                        <button
-                          type="button"
-                          className="orders-eta-trigger"
-                          onClick={() => handleEtaPauseClick(pedido)}
-                          aria-pressed={etaClock.paused}
-                          title={etaClock.paused ? "Reanudar cronómetro" : "Pausar cronómetro"}
-                          aria-label={`${etaPresentation.description}. ${etaClock.paused ? "Reanudar" : "Pausar"} cronómetro del pedido #${pedido.id}`}
-                        >
-                          <DeliveryEtaCountdown fechaHoraEstimadaDelivery={pedido.fechaHoraEstimadaDelivery} now={etaClock.now} />
-                          {etaClock.paused && <Pause size={11} aria-hidden="true" />}
-                        </button>
-                      ) : (
-                        <span className="orders-delivery-eta--empty">Sin ETA</span>
-                      )}
-                      <button type="button" className="orders-eta-edit" onClick={() => setEtaPedido(pedido)} title="Editar tiempo estimado del delivery" aria-label={`Editar tiempo estimado del delivery del pedido #${pedido.id}`}>
-                        <Pencil size={12} aria-hidden="true" />
-                      </button>
-                    </span>
-                  ) : (
-                    <span>
-                      <Clock3 size={15} />
-                      {esPedidosYa && !hasEta ? "Sin ETA" : horarioPedido}
-                    </span>
-                  )}
+                  {renderHorario(pedido)}
                 </div>
 
                 <button
                   type="button"
                   className="orders-mobile-card__summary"
-                  onClick={() => abrirDetalle(pedido)}
+                  onClick={() => setSelectedPedido(pedido)}
                 >
                   <span className="orders-mobile-card__client">
                     {pedido.cliente || "Sin cliente"}
@@ -438,7 +424,7 @@ function PedidosTable({
                     onClick={() =>
                       puedeAvanzar
                         ? onNextStatus(pedido)
-                        : abrirDetalle(pedido)
+                        : setSelectedPedido(pedido)
                     }
                   >
                     {getNextStatusLabel(pedido.estado)}
@@ -640,7 +626,7 @@ function PedidosTable({
                           className="orders-icon-btn orders-icon-btn--view"
                           type="button"
                           title="Ver detalle"
-                          onClick={() => abrirDetalle(pedido)}
+                          onClick={() => setSelectedPedido(pedido)}
                         >
                           <Eye size={15} />
                           <span className="orders-action-label">Ver</span>
@@ -677,14 +663,14 @@ function PedidosTable({
                           type="button"
                           title={
                             puedeAvanzar
-                              ? "Siguiente estado"
+                              ? getNextStatusLabel(pedido.estado)
                               : "El pedido ya está cerrado"
                           }
-                          disabled={!puedeAvanzar}
+                          disabled={!puedeAvanzar || busyOrders.has(pedido.id)}
                           onClick={() => onNextStatus(pedido)}
                         >
-                          <ArrowRightCircle size={15} />
-                          <span className="orders-action-label">Avanzar</span>
+                          {puedeAvanzar ? getNextStatusLabel(pedido.estado) : <ArrowRightCircle size={15} />}
+
                         </button>
 
                         <button
@@ -713,12 +699,13 @@ function PedidosTable({
         </table>
       </div>
 
-      <OrderDetailDrawer
+      </>}
+      {selectedPedido && <OrderDetailDialog
+        key={selectedPedido.id}
         pedido={selectedPedido}
-        items={loadingDetail ? [] : detalleItems ?? []}
-        totalItems={loadingDetail ? 0 : totalItems}
-        onClose={cerrarDetalle}
-      />
+        onLoadDetail={onLoadDetail}
+        onClose={() => setSelectedPedido(null)}
+      />}
       {etaPedido && (
         <DeliveryEtaDialog
           key={etaPedido.id}

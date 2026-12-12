@@ -8,6 +8,8 @@
   padding: 36px 24px;
   overflow-y: auto;
   color: #fff;
+}
+.auth-screen, .auth-login-reveal {
   background:
     radial-gradient(ellipse at 14% 14%, #ffbdad 0%, #ffbdad00 42%),
     radial-gradient(ellipse at 91% 89%, #711e39 0%, #711e3900 43%),
@@ -210,7 +212,7 @@
 .auth-permission-alert { position: fixed; top: 105px; right: 22px; z-index: 9000; max-width: 380px; display: flex; align-items: center; gap: 12px; padding: 13px 15px; border: 1px solid #fed7aa; border-radius: 9px; color: #9a3412; background: #fff7ed; box-shadow: 0 12px 34px rgba(79, 36, 12, 0.15); font-size: 12px; font-weight: 800; }
 .auth-permission-alert button { display: grid; place-items: center; padding: 2px; border: 0; color: inherit; background: transparent; }
 
-.dark-mode .auth-screen {
+.dark-mode .auth-screen, .dark-mode .auth-login-reveal {
   color: #fff;
   background:
     radial-gradient(ellipse at 15% 12%, #cf5556 0%, #cf555600 45%),
@@ -243,4 +245,20 @@
 @media (prefers-reduced-motion: reduce) {
   .auth-card { animation: none; }
   .auth-field, .auth-submit, .auth-field button { transition: none; }
+}
+
+.auth-login-reveal {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.auth-login-reveal img {
+  width: clamp(76px, 9vw, 112px);
+  height: auto;
+}
+@media (prefers-reduced-motion: reduce) {
+  .auth-login-reveal { display: none; }
 }

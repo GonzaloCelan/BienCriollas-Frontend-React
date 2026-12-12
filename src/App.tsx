@@ -8,7 +8,7 @@ import {
 } from "react";
 import { X } from "lucide-react";
 import { GooeyToaster } from "goey-toast";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 
 import SplashScreen from "./components/SplashScreen";
 import LoginScreen, { SessionLoadingScreen } from "./components/LoginScreen";
@@ -260,7 +260,7 @@ function AuthenticatedApp({
               exit={{ opacity: 0, y: -5, scale: .999 }}
               transition={{ duration: .22, ease: [.22, 1, .36, 1] }}>
               <Suspense fallback={<div className="app-page-loading" aria-label="Cargando" />}>
-                {paginaActiva === "pedidos" && <Pedidos onNavigateToStock={() => cambiarPagina("stock")} />}
+                {paginaActiva === "pedidos" && <Pedidos />}
                 {paginaActiva === "catalogo" && <Catalogo />}
                 {paginaActiva === "stock" && <Stock />}
                 {esAdministrador && paginaActiva === "estadisticas" && <Estadisticas />}
@@ -291,6 +291,8 @@ function AuthenticatedApp({
 function AppContent() {
   const { usuario, recuperandoSesion } = useAuth();
   const [showSplash, setShowSplash] = useState(true);
+  const [loginReveal, setLoginReveal] = useState(false);
+  const reduceMotion = useReducedMotion();
   const [darkMode, setDarkMode] = useState(
     () => localStorage.getItem("bc-theme") === "dark"
   );
@@ -304,13 +306,33 @@ function AppContent() {
 
   if (showSplash) return <SplashScreen onFinish={terminarSplash} />;
   if (recuperandoSesion) return <SessionLoadingScreen />;
-  if (!usuario) return <LoginScreen />;
+  if (!usuario) return <LoginScreen onSuccess={() => setLoginReveal(!reduceMotion)} />;
 
   return (
-    <AuthenticatedApp
-      darkMode={darkMode}
-      onToggleTheme={() => setDarkMode((actual) => !actual)}
-    />
+    <>
+      <AuthenticatedApp
+        darkMode={darkMode}
+        onToggleTheme={() => setDarkMode((actual) => !actual)}
+      />
+      {loginReveal && (
+        <motion.div
+          className="auth-login-reveal"
+          aria-hidden="true"
+          initial={{ clipPath: "polygon(0 0, 100% 0, 100% 115%, 0 100%)" }}
+          animate={{ clipPath: "polygon(0 0, 100% 0, 100% 0%, 0 -15%)" }}
+          transition={{ duration: .62, ease: [.65, 0, .3, 1] }}
+          onAnimationComplete={() => setLoginReveal(false)}
+        >
+          <motion.img
+            src="/logocolor.png"
+            alt=""
+            initial={{ opacity: 1, scale: 1 }}
+            animate={{ opacity: 0, scale: .94, y: -10 }}
+            transition={{ duration: .32, ease: "easeOut" }}
+          />
+        </motion.div>
+      )}
+    </>
   );
 }
 

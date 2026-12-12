@@ -1,14 +1,15 @@
-import { useEffect, useState } from "react";
-import { CalendarClock } from "lucide-react";
+
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { CalendarClock, Columns3, List } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import { gooeyToast } from "goey-toast";
 import { TOAST_RAPIDO_TIMING } from "../config/toast";
 
+import ProduccionPendiente from "../components/ProduccionPendiente";
 import KpiCard from "../components/KpiCard";
 import PedidosTable from "../components/PedidosTable";
 import NewOrderDrawer from "../components/NewOrderDrawer";
 import ScheduledOrdersView from "../components/ScheduledOrdersView";
-import CriticalStockPanel from "../components/CriticalStockPanel";
 import AppButton from "../components/AppButton";
 import AppConfirmDialog from "../components/AppConfirmDialog";
 
@@ -42,7 +43,6 @@ import {
 import "../styles/pedidos.css";
 import "../styles/kpiCard.css";
 import "../styles/newOrderDrawer.css";
-import "../styles/criticalStockPanel.css";
 import "../styles/ordersStates.css";
 import "../styles/pedidosTable.css";
 import "../styles/appButton.css";
@@ -83,7 +83,7 @@ function getFechaPedidosDelDia() {
   }).format(fecha);
 
   return `${diaSemana.charAt(0).toUpperCase() + diaSemana.slice(1)} ${dia} de ${
-    mes.charAt(0).toUpperCase() + mes.slice(1)
+      mes.charAt(0).toUpperCase() + mes.slice(1)
   } de ${año}`;
 }
 
@@ -133,13 +133,24 @@ function formatScheduledDelivery(dateValue: string, timeValue: string) {
   return `${label.charAt(0).toUpperCase() + label.slice(1)} · ${timeValue.slice(0, 5)}`;
 }
 
-type PedidosProps = {
-  onNavigateToStock: () => void;
-};
+const dailyStates: EstadoBackend[] = ["PENDIENTE", "PREPARADO", "ENTREGADO", "CANCELADO"];
+const dayFormat = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Argentina/Buenos_Aires" });
+const layoutKey = "bc-pedidos-vista";
 
-function Pedidos({ onNavigateToStock }: PedidosProps) {
+function Pedidos() {
   const [pedidos, setPedidos] = useState<Pedido[]>([]);
   const [view, setView] = useState<OrdersView>("TODAY");
+  const [layout, setLayout] = useState<"tabla" | "kanban">(() => {
+    try { return localStorage.getItem(layoutKey) === "kanban" ? "kanban" : "tabla"; }
+    catch { return "tabla"; }
+  });
+  const board = view === "TODAY" && layout === "kanban";
+  const moving = useRef(new Set<number>());
+  const [busyOrders, setBusyOrders] = useState<ReadonlySet<number>>(new Set());
+  function cambiarVista(next: "tabla" | "kanban") {
+    setLayout(next);
+    try { localStorage.setItem(layoutKey, next); } catch { /* Session-only preference. */ }
+  }
   const [scheduledOrders, setScheduledOrders] = useState<Pedido[]>([]);
   const [scheduledSummary, setScheduledSummary] = useState<ScheduledOrdersSummary>(EMPTY_SCHEDULED_SUMMARY);
   const [scheduledDate, setScheduledDate] = useState("");
@@ -147,15 +158,13 @@ function Pedidos({ onNavigateToStock }: PedidosProps) {
   const [scheduledError, setScheduledError] = useState("");
   const [updatingPaymentId, setUpdatingPaymentId] = useState<number | null>(null);
   const [estadoActivo, setEstadoActivo] =
-    useState<EstadoBackend>("PENDIENTE");
+      useState<EstadoBackend>("PENDIENTE");
   const [newOrderOpen, setNewOrderOpen] = useState(false);
   const [newOrderMode, setNewOrderMode] = useState<"IMMEDIATE" | "SCHEDULED">("IMMEDIATE");
   const [pedidoEditando, setPedidoEditando] = useState<Pedido | null>(null);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [pedidoACancelar, setPedidoACancelar] = useState<Pedido | null>(null);
   const [cancelandoPedido, setCancelandoPedido] = useState(false);
-
-  const [stockRefreshKey, setStockRefreshKey] = useState(0);
 
   const [counts, setCounts] = useState<StatusCounts>({
     pendientes: 0,
@@ -167,9 +176,16 @@ function Pedidos({ onNavigateToStock }: PedidosProps) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  function refrescarStockCritico() {
-    setStockRefreshKey((prev) => prev + 1);
-  }
+  const detalles = useRef(new Map<number, ReturnType<typeof obtenerDetallePedidoApi>>());
+  const versionLista = useRef(0);
+
+  const [estadoCargado, setEstadoCargado] = useState<EstadoBackend | "kanban" | null>(null);
+
+  const currentView = useRef({ board, estadoActivo });
+  useLayoutEffect(() => {
+    currentView.current = { board, estadoActivo };
+    versionLista.current++;
+  }, [board, estadoActivo]);
 
   async function cargarPedidosProgramados(
     fecha = scheduledDate,
@@ -206,43 +222,58 @@ function Pedidos({ onNavigateToStock }: PedidosProps) {
   }
 
   async function cargarPedidosPorEstado(
-    estado: EstadoBackend,
-    silencioso = false
+      estado: EstadoBackend,
+      silencioso = false
   ) {
+    const target = currentView.current;
+    if (!target.board && estado !== target.estadoActivo) return;
+    const version = ++versionLista.current;
     try {
       if (!silencioso) setLoading(true);
       setError("");
 
-	      const data = await obtenerTodosLosPedidosPorEstado(estado, 50);
-	      setPedidos(data.pedidos);
-
-	      setCounts((prev) => ({
-	        ...prev,
-	        [getCountKey(estado)]: data.totalElements,
-      }));
+      const states = target.board ? dailyStates : [estado];
+      const pages = await Promise.all(states.map(state => obtenerTodosLosPedidosPorEstado(state, 50)));
+      if (version !== versionLista.current) return;
+      const unique = new Map<number, Pedido>();
+      const today = dayFormat.format(new Date());
+      for (const page of pages) {
+        for (const pedido of page.pedidos) {
+          if (target.board && pedido.fechaEntrega && pedido.fechaEntrega > today) continue;
+          unique.set(pedido.id, pedido);
+        }
+      }
+      setEstadoCargado(target.board ? "kanban" : estado);
+      setPedidos([...unique.values()]);
+      setCounts(prev => {
+        const next = { ...prev };
+        states.forEach((state, index) => { next[getCountKey(state)] = pages[index].totalElements; });
+        return next;
+      });
     } catch (error) {
       console.error(error);
-      setError("No se pudieron cargar los pedidos.");
+      if (version === versionLista.current) setError("No se pudieron cargar los pedidos.");
     } finally {
-      if (!silencioso) setLoading(false);
+      if (version === versionLista.current) setLoading(false);
     }
   }
 
   async function cargarContadores() {
+    if (currentView.current.board) return;
     try {
       const [pendientes, preparados, entregados, cancelados] =
-        await Promise.all([
-	          obtenerPaginaPedidosPorEstado("PENDIENTE", 0, 1),
-	          obtenerPaginaPedidosPorEstado("PREPARADO", 0, 1),
-	          obtenerPaginaPedidosPorEstado("ENTREGADO", 0, 1),
-	          obtenerPaginaPedidosPorEstado("CANCELADO", 0, 1),
-	        ]);
+          await Promise.all([
+            obtenerPaginaPedidosPorEstado("PENDIENTE", 0, 1),
+            obtenerPaginaPedidosPorEstado("PREPARADO", 0, 1),
+            obtenerPaginaPedidosPorEstado("ENTREGADO", 0, 1),
+            obtenerPaginaPedidosPorEstado("CANCELADO", 0, 1),
+          ]);
 
-	      setCounts({
-	        pendientes: pendientes.totalElements,
-	        preparados: preparados.totalElements,
-	        entregados: entregados.totalElements,
-	        cancelados: cancelados.totalElements,
+      setCounts({
+        pendientes: pendientes.totalElements,
+        preparados: preparados.totalElements,
+        entregados: entregados.totalElements,
+        cancelados: cancelados.totalElements,
       });
     } catch (error) {
       console.error(error);
@@ -252,7 +283,7 @@ function Pedidos({ onNavigateToStock }: PedidosProps) {
   useEffect(() => {
     const task = window.setTimeout(() => void cargarPedidosPorEstado(estadoActivo), 0);
     return () => window.clearTimeout(task);
-  }, [estadoActivo]);
+  }, [estadoActivo, board]);
 
   useEffect(() => {
     const task = window.setTimeout(() => {
@@ -277,6 +308,7 @@ function Pedidos({ onNavigateToStock }: PedidosProps) {
 
   useEffect(() => {
     function refreshOnFocus() {
+      detalles.current.clear();
       void Promise.all([
         cargarPedidosPorEstado(estadoActivo, true),
         cargarContadores(),
@@ -292,20 +324,30 @@ function Pedidos({ onNavigateToStock }: PedidosProps) {
   async function avanzarEstadoPedido(pedido: Pedido) {
     if (pedido.estado === "Entregado" || pedido.estado === "Cancelado") return;
 
+    if (moving.current.has(pedido.id)) return;
+    moving.current.add(pedido.id);
+    setBusyOrders(new Set(moving.current));
     const nuevoEstadoBackend = getEstadoBackendSiguiente(pedido.estado);
     const nuevoEstadoFrontend = getEstadoFrontendSiguiente(pedido.estado);
 
     try {
-      await actualizarEstadoPedidoApi(pedido.id, nuevoEstadoBackend);
+      const updated = await actualizarEstadoPedidoApi(pedido.id, nuevoEstadoBackend);
+      if (!updated) throw new Error("El servidor no confirmó el cambio de estado.");
 
-      setPedidos((prev) => prev.filter((item) => item.id !== pedido.id));
+
+      if (currentView.current.board) {
+        setPedidos(prev => prev.map(item => item.id === pedido.id && item.estado === pedido.estado
+          ? { ...item, estado: nuevoEstadoFrontend } : item));
+      } else {
+        setPedidos(prev => prev.filter(item => item.id !== pedido.id || item.estado !== pedido.estado));
+      }
 
       setCounts((prev) => {
         const estadoActualKey =
-          pedido.estado === "Pendiente" ? "pendientes" : "preparados";
+            pedido.estado === "Pendiente" ? "pendientes" : "preparados";
 
         const nuevoEstadoKey =
-          nuevoEstadoFrontend === "Preparado" ? "preparados" : "entregados";
+            nuevoEstadoFrontend === "Preparado" ? "preparados" : "entregados";
 
         return {
           ...prev,
@@ -324,17 +366,19 @@ function Pedidos({ onNavigateToStock }: PedidosProps) {
         cargarPedidosProgramados(scheduledDate, true),
         cargarContadores(),
       ]);
-      refrescarStockCritico();
     } catch (error) {
       console.error(error);
       gooeyToast.error("No se pudo cambiar el estado", {
         description:
-          error instanceof Error
-            ? error.message
-            : `El pedido #${pedido.id} no fue modificado.`,
+            error instanceof Error
+                ? error.message
+                : `El pedido #${pedido.id} no fue modificado.`,
         timing: TOAST_RAPIDO_TIMING,
         showTimestamp: false,
       });
+    } finally {
+      moving.current.delete(pedido.id);
+      setBusyOrders(new Set(moving.current));
     }
   }
 
@@ -348,14 +392,14 @@ function Pedidos({ onNavigateToStock }: PedidosProps) {
       await actualizarTipoPagoPedidoApi(pedido.id, nuevoPagoBackend);
 
       setPedidos((prev) =>
-        prev.map((item) =>
-          item.id === pedido.id
-            ? {
-                ...item,
-                pago: nuevoPagoFrontend,
-              }
-            : item
-        )
+          prev.map((item) =>
+              item.id === pedido.id
+                  ? {
+                    ...item,
+                    pago: nuevoPagoFrontend,
+                  }
+                  : item
+          )
       );
 
       gooeyToast.success("Medio de pago actualizado", {
@@ -414,20 +458,28 @@ function Pedidos({ onNavigateToStock }: PedidosProps) {
     ]);
     gooeyToast.success(minutes === null ? "ETA quitado" : "ETA actualizado", {
       description: minutes === null
-        ? `El pedido #${pedido.id} quedó sin tiempo estimado.`
-        : `El pedido #${pedido.id} tiene un nuevo tiempo estimado de ${minutes} min.`,
+          ? `El pedido #${pedido.id} quedó sin tiempo estimado.`
+          : `El pedido #${pedido.id} tiene un nuevo tiempo estimado de ${minutes} min.`,
       timing: TOAST_RAPIDO_TIMING,
       showTimestamp: false,
     });
   }
 
-  async function cargarDetallePedido(idPedido: number) {
-    return await obtenerDetallePedidoApi(idPedido);
-  }
+  const cargarDetallePedido = useCallback((idPedido: number) => {
+    const cache = detalles.current;
+    const previo = cache.get(idPedido);
+    if (previo) return previo;
+    const carga = obtenerDetallePedidoApi(idPedido).catch((error: unknown) => {
+      if (cache.get(idPedido) === carga) cache.delete(idPedido);
+      throw error;
+    });
+    cache.set(idPedido, carga);
+    return carga;
+  }, []);
 
   function abrirConfirmacionCancelacion(idPedido: number) {
     const pedido = [...pedidos, ...scheduledOrders].find(
-      (item) => item.id === idPedido
+        (item) => item.id === idPedido
     );
 
     if (!pedido) {
@@ -451,15 +503,14 @@ function Pedidos({ onNavigateToStock }: PedidosProps) {
       await actualizarEstadoPedidoApi(pedidoACancelar.id, "CANCELADO");
 
       setPedidos((prev) =>
-        prev.filter((pedido) => pedido.id !== pedidoACancelar.id)
+          prev.filter((pedido) => pedido.id !== pedidoACancelar.id)
       );
       setScheduledOrders((prev) =>
-        prev.filter((pedido) => pedido.id !== pedidoACancelar.id)
+          prev.filter((pedido) => pedido.id !== pedidoACancelar.id)
       );
 
       const pedidoCanceladoId = pedidoACancelar.id;
       setPedidoACancelar(null);
-      refrescarStockCritico();
       await Promise.all([
         cargarPedidosPorEstado(estadoActivo, true),
         cargarContadores(),
@@ -475,9 +526,9 @@ function Pedidos({ onNavigateToStock }: PedidosProps) {
       console.error(error);
       gooeyToast.error("No se pudo cancelar el pedido", {
         description:
-          error instanceof Error
-            ? error.message
-            : `El pedido #${pedidoACancelar.id} continúa en su estado anterior.`,
+            error instanceof Error
+                ? error.message
+                : `El pedido #${pedidoACancelar.id} continúa en su estado anterior.`,
         timing: TOAST_RAPIDO_TIMING,
         showTimestamp: false,
       });
@@ -529,6 +580,10 @@ function Pedidos({ onNavigateToStock }: PedidosProps) {
   }
 
   usePedidosRealtime((evento: PedidoEvento) => {
+    if (evento.tipo === "ACTUALIZADO" || evento.tipo === "CANCELADO" || evento.tipo === "CREADO") {
+      detalles.current.delete(evento.idPedido);
+
+    }
     console.info("Pedido actualizado en tiempo real:", evento);
 
     const soloDatosDelPedido = evento.tipo === "PAGO_ACTUALIZADO" || evento.tipo === "ETA_DELIVERY_ACTUALIZADO";
@@ -537,9 +592,7 @@ function Pedidos({ onNavigateToStock }: PedidosProps) {
       cargarPedidosPorEstado(estadoActivo, true),
       cargarPedidosProgramados(scheduledDate, true),
       ...(soloDatosDelPedido ? [] : [cargarContadores()]),
-    ]).then(() => {
-      if (!soloDatosDelPedido) refrescarStockCritico();
-    });
+    ]);
   });
 
   async function handlePedidoCreado(pedido: Pedido, totalUnidades: number) {
@@ -558,12 +611,11 @@ function Pedidos({ onNavigateToStock }: PedidosProps) {
       cargarPedidosProgramados("", programado),
     ]);
 
-    if (!programado) refrescarStockCritico();
     gooeyToast.success(programado ? "Pedido programado correctamente" : "Pedido creado", {
       description:
-        programado && pedido.fechaEntrega
-          ? `${formatScheduledDelivery(pedido.fechaEntrega, pedido.horario)} · ${pedido.cliente} · ${totalUnidades} empanadas`
-          : "El pedido fue registrado correctamente.",
+          programado && pedido.fechaEntrega
+              ? `${formatScheduledDelivery(pedido.fechaEntrega, pedido.horario)} · ${pedido.cliente} · ${totalUnidades} empanadas`
+              : "El pedido fue registrado correctamente.",
       timing: TOAST_RAPIDO_TIMING,
       showProgress: true,
       showTimestamp: false,
@@ -572,13 +624,13 @@ function Pedidos({ onNavigateToStock }: PedidosProps) {
   }
 
   async function handlePedidoActualizado() {
+    if (pedidoEditando) detalles.current.delete(pedidoEditando.id);
     await Promise.all([
-      cargarPedidosPorEstado(estadoActivo),
+      cargarPedidosPorEstado(estadoActivo, true),
       cargarContadores(),
-      cargarPedidosProgramados(scheduledDate),
+      cargarPedidosProgramados(scheduledDate, true),
     ]);
 
-    refrescarStockCritico();
     gooeyToast.success("Pedido actualizado", {
       description: "Los cambios se guardaron correctamente.",
       timing: TOAST_RAPIDO_TIMING,
@@ -586,215 +638,239 @@ function Pedidos({ onNavigateToStock }: PedidosProps) {
     });
   }
 
+
   const fechaPedidos = getFechaPedidosDelDia();
   const orderActions = (
-    <div className="orders-hero__actions">
-      <AppButton
-        className="orders-new-button"
-        variant="primary"
-        size="md"
-        onClick={abrirNuevoPedidoManual}
-      >
-        Nuevo pedido
-      </AppButton>
-      <AppButton
-        className="orders-schedule-button"
-        variant="secondary"
-        size="md"
-        icon={<CalendarClock size={17} />}
-        onClick={abrirProgramarPedido}
-      >
-        Programar pedido
-      </AppButton>
-    </div>
+      <div className="orders-hero__actions">
+        <AppButton
+            className="orders-new-button"
+            variant="primary"
+            size="md"
+            onClick={abrirNuevoPedidoManual}
+        >
+          Nuevo pedido
+        </AppButton>
+        <AppButton
+            className="orders-schedule-button"
+            variant="secondary"
+            size="md"
+            icon={<CalendarClock size={17} />}
+            onClick={abrirProgramarPedido}
+        >
+          Programar pedido
+        </AppButton>
+      </div>
   );
   const scheduledOrderAction = (
-    <div className="orders-hero__actions">
-      <AppButton
-        className="orders-schedule-button"
-        variant="secondary"
-        size="md"
-        icon={<CalendarClock size={17} />}
-        onClick={abrirProgramarPedido}
-      >
-        Programar pedido
-      </AppButton>
-    </div>
+      <div className="orders-hero__actions">
+        <AppButton
+            className="orders-schedule-button"
+            variant="secondary"
+            size="md"
+            icon={<CalendarClock size={17} />}
+            onClick={abrirProgramarPedido}
+        >
+          Programar pedido
+        </AppButton>
+      </div>
   );
 
   return (
-    <section className="orders-page">
-      <div className="orders-mobile-heading">
-        <div>
-          <span>Bien Criollas</span>
-          <h1>{view === "TODAY" ? "Pedidos de hoy" : "Programados"}</h1>
+      <section className="orders-page">
+        <div className="orders-mobile-heading">
+          <div>
+            <span>Bien Criollas</span>
+            <h1>{view === "TODAY" ? "Pedidos de hoy" : "Programados"}</h1>
+          </div>
         </div>
-      </div>
 
-      <div className="orders-hero">
-        <div className="orders-hero-text">
-          <p className="orders-eyebrow">
-            {view === "TODAY" ? "Pedidos del día" : "Agenda de pedidos"}
-          </p>
-          <h2>{view === "TODAY" ? fechaPedidos : "Próximas entregas"}</h2>
-          <span>
+        <div className="orders-hero">
+          <div className="orders-hero-text">
+            <p className="orders-eyebrow">
+              {view === "TODAY" ? "Pedidos del día" : "Agenda de pedidos"}
+            </p>
+            <h2>{view === "TODAY" ? fechaPedidos : "Próximas entregas"}</h2>
+            <span>
             {view === "TODAY"
-              ? "Estás registrando pedidos para esta fecha."
-              : "Todo lo que fue encargado para los próximos días."}
+                ? "Estás registrando pedidos para esta fecha."
+                : "Todo lo que fue encargado para los próximos días."}
           </span>
-        </div>
-      </div>
-
-      <nav className="orders-view-tabs" aria-label="Vista de pedidos">
-        <button type="button" className={view === "TODAY" ? "is-active" : ""} onClick={() => setView("TODAY")}>Pedidos de hoy</button>
-        <button type="button" className={view === "SCHEDULED" ? "is-active" : ""} onClick={() => setView("SCHEDULED")}>
-          Programados
-          {scheduledSummary.totalPedidosProgramados > 0 && <strong>{scheduledSummary.totalPedidosProgramados}</strong>}
-        </button>
-      </nav>
-
-      <div className="orders-scheduled-alerts">
-        <AnimatePresence initial={false}>
-          {scheduledSummary.pedidosParaHoy > 0 && (
-            <motion.section
-              layout
-              key="scheduled-today"
-              className="orders-scheduled-alert orders-scheduled-alert--today"
-              initial={{ opacity: 0, y: -10, scale: 0.97 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: -8, scale: 0.97 }}
-              transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
-            >
-              <CalendarClock size={20} />
-              <div><strong>Tenés {scheduledSummary.pedidosParaHoy} {scheduledSummary.pedidosParaHoy === 1 ? "pedido programado" : "pedidos programados"} para hoy</strong><span>Ya están incluidos en la operación del día.</span></div>
-            </motion.section>
-          )}
-
-          {scheduledSummary.pedidosParaManana > 0 && (
-            <motion.section
-              layout
-              key="scheduled-tomorrow"
-              className="orders-scheduled-alert orders-scheduled-alert--tomorrow"
-              initial={{ opacity: 0, y: -10, scale: 0.97 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: -8, scale: 0.97 }}
-              transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
-            >
-              <CalendarClock size={18} />
-              <div><strong>Mañana hay {scheduledSummary.pedidosParaManana} {scheduledSummary.pedidosParaManana === 1 ? "pedido programado" : "pedidos programados"}.</strong><span>Revisá la agenda y el stock comprometido con anticipación.</span></div>
-            </motion.section>
-          )}
-        </AnimatePresence>
-      </div>
-
-      {view === "TODAY" ? <>
-        <div className="orders-stats">
-        <KpiCard
-          title="Pendientes"
-          value={counts.pendientes}
-          animationData={pendingAnimation}
-          active={estadoActivo === "PENDIENTE"}
-          onClick={() => setEstadoActivo("PENDIENTE")}
-        />
-
-        <KpiCard
-          title="Preparados"
-          value={counts.preparados}
-          animationData={readyAnimation}
-          active={estadoActivo === "PREPARADO"}
-          onClick={() => setEstadoActivo("PREPARADO")}
-        />
-
-        <KpiCard
-          title="Entregados"
-          value={counts.entregados}
-          animationData={deliveredAnimation}
-          active={estadoActivo === "ENTREGADO"}
-          onClick={() => setEstadoActivo("ENTREGADO")}
-        />
-
-        <KpiCard
-          title="Cancelados"
-          value={counts.cancelados}
-          animationData={cancelledAnimation}
-          active={estadoActivo === "CANCELADO"}
-          onClick={() => setEstadoActivo("CANCELADO")}
-        />
+          </div>
         </div>
 
-        <div className="orders-actions-row">{orderActions}</div>
-
-        <div className="orders-content-grid">
-        <div className="orders-panel">
-          {error && <div className="orders-error">{error}</div>}
-
-          <PedidosTable
-            pedidos={pedidos}
-            loading={loading}
-            estadoActivo={estadoActivo}
-            onNextStatus={avanzarEstadoPedido}
-            onDeletePedido={abrirConfirmacionCancelacion}
-            onLoadDetail={cargarDetallePedido}
-            onChangePayment={cambiarTipoPagoPedido}
-            onChangePaymentStatus={cambiarEstadoPagoPedido}
-            onChangeDeliveryEta={cambiarEtaPedido}
-            updatingPaymentId={updatingPaymentId}
-            onEditPedido={abrirEditorPedido}
-            editingId={editingId}
-          />
+        <div className="orders-navigation-row">
+          <nav className="orders-view-tabs" aria-label="Vista de pedidos">
+            <button type="button" aria-current={view === "TODAY" ? "page" : undefined} className={view === "TODAY" ? "is-active" : ""} onClick={() => setView("TODAY")}>Pedidos de hoy</button>
+            <button type="button" aria-current={view === "SCHEDULED" ? "page" : undefined} className={view === "SCHEDULED" ? "is-active" : ""} onClick={() => setView("SCHEDULED")}>
+              Programados
+              {scheduledSummary.totalPedidosProgramados > 0 && <strong>{scheduledSummary.totalPedidosProgramados}</strong>}
+            </button>
+          </nav>
+          {view === "SCHEDULED" && scheduledOrderAction}
         </div>
 
-        <CriticalStockPanel refreshToken={stockRefreshKey} onNavigateToStock={onNavigateToStock} />
+        <div className="orders-scheduled-alerts">
+          <AnimatePresence initial={false}>
+            {scheduledSummary.pedidosParaHoy > 0 && (
+                <motion.section
+                    layout
+                    key="scheduled-today"
+                    className="orders-scheduled-alert orders-scheduled-alert--today"
+                    initial={{ opacity: 0, y: -10, scale: 0.97 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: -8, scale: 0.97 }}
+                    transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
+                >
+                  <CalendarClock size={20} />
+                  <div><strong>Tenés {scheduledSummary.pedidosParaHoy} {scheduledSummary.pedidosParaHoy === 1 ? "pedido programado" : "pedidos programados"} para hoy</strong><span>Ya están incluidos en la operación del día.</span></div>
+                </motion.section>
+            )}
+
+            {scheduledSummary.pedidosParaManana > 0 && (
+                <motion.section
+                    layout
+                    key="scheduled-tomorrow"
+                    className="orders-scheduled-alert orders-scheduled-alert--tomorrow"
+                    initial={{ opacity: 0, y: -10, scale: 0.97 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: -8, scale: 0.97 }}
+                    transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
+                >
+                  <CalendarClock size={18} />
+                  <div><strong>Mañana hay {scheduledSummary.pedidosParaManana} {scheduledSummary.pedidosParaManana === 1 ? "pedido programado" : "pedidos programados"}.</strong><span>Revisá la agenda y el stock comprometido con anticipación.</span></div>
+                </motion.section>
+            )}
+          </AnimatePresence>
         </div>
-      </> : (
-        <>
-          <div className="orders-actions-row">{scheduledOrderAction}</div>
-          <ScheduledOrdersView
-            pedidos={scheduledOrders}
-            summary={scheduledSummary}
-            loading={scheduledLoading}
-            error={scheduledError}
-            selectedDate={scheduledDate}
-            onDateChange={setScheduledDate}
-            onClearDate={() => setScheduledDate("")}
-            onEdit={abrirEditorPedido}
-            onCancel={abrirConfirmacionCancelacion}
-            onChangePaymentStatus={cambiarEstadoPagoPedido}
-            updatingPaymentId={updatingPaymentId}
-            onLoadDetail={cargarDetallePedido}
-          />
-        </>
-      )}
 
-      <NewOrderDrawer
-        open={newOrderOpen}
-        onClose={cerrarNuevoPedido}
-        mode={newOrderMode}
-        pedidoEditando={pedidoEditando}
-        onCreated={handlePedidoCreado}
-        onUpdated={handlePedidoActualizado}
-      />
+        {view === "TODAY" ? <>
+          {!board && <div className="orders-stats">
+            <KpiCard
+                title="Pendientes"
+                value={counts.pendientes}
+                animationData={pendingAnimation}
+                active={estadoActivo === "PENDIENTE"}
+                onClick={() => setEstadoActivo("PENDIENTE")}
+            />
 
-      <AppConfirmDialog
-        open={pedidoACancelar !== null}
-        title={pedidoACancelar?.fechaEntrega ? "¿Cancelar pedido programado?" : "Cancelar pedido"}
-        description={
-          pedidoACancelar
-            ? pedidoACancelar.fechaEntrega
-              ? `${pedidoACancelar.cliente || "Sin cliente"} · ${formatScheduledDelivery(pedidoACancelar.fechaEntrega, pedidoACancelar.horario)}. El backend actualizará automáticamente el stock comprometido.`
-              : `Vas a cancelar el pedido de ${pedidoACancelar.cliente || "sin cliente"}. Esta acción lo moverá al estado Cancelado.`
-            : "Vas a cancelar este pedido."
-        }
-        confirmText="Cancelar pedido"
-        cancelText="Volver"
-        loading={cancelandoPedido}
-        variant="danger"
-        onConfirm={confirmarCancelacionPedido}
-        onCancel={() => setPedidoACancelar(null)}
-      />
+            <KpiCard
+                title="Preparados"
+                value={counts.preparados}
+                animationData={readyAnimation}
+                active={estadoActivo === "PREPARADO"}
+                onClick={() => setEstadoActivo("PREPARADO")}
+            />
 
-    </section>
+            <KpiCard
+                title="Entregados"
+                value={counts.entregados}
+                animationData={deliveredAnimation}
+                active={estadoActivo === "ENTREGADO"}
+                onClick={() => setEstadoActivo("ENTREGADO")}
+            />
+
+            <KpiCard
+                title="Cancelados"
+                value={counts.cancelados}
+                animationData={cancelledAnimation}
+                active={estadoActivo === "CANCELADO"}
+                onClick={() => setEstadoActivo("CANCELADO")}
+            />
+          </div>}
+
+          <div className="orders-actions-row orders-daily-toolbar">
+            {orderActions}
+            <div className="orders-layout-picker" role="group" aria-label="Diseño de la lista de pedidos">
+              <button type="button" aria-label="Vista tabla" title="Vista tabla" aria-pressed={!board} onClick={() => cambiarVista("tabla")}><List size={16} /><span>Vista tabla</span></button>
+              <button type="button" aria-label="Vista Kanban" title="Vista Kanban" aria-pressed={board} onClick={() => cambiarVista("kanban")}><Columns3 size={16} /><span>Vista Kanban</span></button>
+            </div>
+            {(board || estadoActivo === "PENDIENTE") && (
+              <ProduccionPendiente
+                pedidos={pedidos}
+                cargando={loading || estadoCargado !== (board ? "kanban" : "PENDIENTE")}
+                error={Boolean(error)}
+                cargarDetalle={cargarDetallePedido}
+                reintentar={() => {
+                  detalles.current.clear();
+                  void cargarPedidosPorEstado("PENDIENTE");
+                }}
+              />
+            )}
+          </div>
+
+          <div className="orders-content-grid">
+            <div className="orders-panel">
+              {error && !board && <div className="orders-error">{error}</div>}
+
+              <PedidosTable
+                  pedidos={estadoCargado === (board ? "kanban" : estadoActivo) ? pedidos : []}
+                  board={board}
+                  busyOrders={busyOrders}
+                  boardError={error}
+                  onRetry={() => void cargarPedidosPorEstado(estadoActivo)}
+                  loading={loading || (!error && estadoCargado !== (board ? "kanban" : estadoActivo))}
+                  estadoActivo={estadoActivo}
+                  onNextStatus={avanzarEstadoPedido}
+                  onDeletePedido={abrirConfirmacionCancelacion}
+                  onLoadDetail={cargarDetallePedido}
+                  onChangePayment={cambiarTipoPagoPedido}
+                  onChangePaymentStatus={cambiarEstadoPagoPedido}
+                  onChangeDeliveryEta={cambiarEtaPedido}
+                  updatingPaymentId={updatingPaymentId}
+                  onEditPedido={abrirEditorPedido}
+                  editingId={editingId}
+              />
+            </div>
+          </div>
+        </> : (
+            <>
+              <ScheduledOrdersView
+                  pedidos={scheduledOrders}
+                  summary={scheduledSummary}
+                  loading={scheduledLoading}
+                  error={scheduledError}
+                  selectedDate={scheduledDate}
+                  onDateChange={setScheduledDate}
+                  onClearDate={() => setScheduledDate("")}
+                  onEdit={abrirEditorPedido}
+                  onCancel={abrirConfirmacionCancelacion}
+                  onChangePaymentStatus={cambiarEstadoPagoPedido}
+                  updatingPaymentId={updatingPaymentId}
+                  onLoadDetail={cargarDetallePedido}
+              />
+            </>
+        )}
+
+        <NewOrderDrawer
+            open={newOrderOpen}
+            onClose={cerrarNuevoPedido}
+            mode={newOrderMode}
+            pedidoEditando={pedidoEditando}
+            onCreated={handlePedidoCreado}
+            onUpdated={handlePedidoActualizado}
+        />
+
+        <AppConfirmDialog
+            open={pedidoACancelar !== null}
+            title={pedidoACancelar?.fechaEntrega ? "¿Cancelar pedido programado?" : "Cancelar pedido"}
+            description={
+              pedidoACancelar
+                  ? pedidoACancelar.fechaEntrega
+                      ? `${pedidoACancelar.cliente || "Sin cliente"} · ${formatScheduledDelivery(pedidoACancelar.fechaEntrega, pedidoACancelar.horario)}. El backend actualizará automáticamente el stock comprometido.`
+                      : `Vas a cancelar el pedido de ${pedidoACancelar.cliente || "sin cliente"}. Esta acción lo moverá al estado Cancelado.`
+                  : "Vas a cancelar este pedido."
+            }
+            confirmText="Cancelar pedido"
+            cancelText="Volver"
+            loading={cancelandoPedido}
+            variant="danger"
+            onConfirm={confirmarCancelacionPedido}
+            onCancel={() => setPedidoACancelar(null)}
+        />
+
+      </section>
   );
 }
 
 export default Pedidos;
+

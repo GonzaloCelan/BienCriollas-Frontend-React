@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle, ArrowRight } from "lucide-react";
 
 import { obtenerStockActual, type StockItem } from "../services/stockApi";
 
@@ -53,46 +53,16 @@ function CriticalStockPanel({ onNavigateToStock, refreshToken }: CriticalStockPa
   }
 
   return (
-    <aside className="critical-stock">
-      <header className="critical-stock__header">
-        <div>
-          <h3>Stock crítico</h3>
-          <p>Variedades con bajo stock</p>
-        </div>
-
-        <AlertTriangle size={17} />
-      </header>
-
-      <div className="critical-stock__list">
+    <aside className="stock-notice" aria-labelledby="stock-notice-title">
+      <h3 id="stock-notice-title"><AlertTriangle size={16} aria-hidden="true" />Stock crítico</h3>
+      <ul aria-label="Variedades con bajo stock">
         {stockCritico.map((item) => (
-          <button
-            type="button"
-            className="critical-stock__item"
-            key={item.id}
-            onClick={onNavigateToStock}
-            aria-label={`Ir a Stock por ${item.nombre}`}
-          >
-            <div className="critical-stock__content">
-              <div className="critical-stock__top">
-                <strong>{item.nombre}</strong>
-
-                <span>{item.stock} unidades</span>
-              </div>
-
-              <div className="critical-stock__bar">
-                <div
-                  style={{
-                    width: `${Math.min(
-                      (item.stock / CRITICAL_STOCK_LIMIT) * 100,
-                      100
-                    )}%`,
-                  }}
-                />
-              </div>
-            </div>
-          </button>
+          <li key={item.id}>{item.nombre} <strong>{item.stock} u.</strong></li>
         ))}
-      </div>
+      </ul>
+      <button type="button" onClick={onNavigateToStock}>
+        Ver stock <ArrowRight size={14} aria-hidden="true" />
+      </button>
     </aside>
   );
 }

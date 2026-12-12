@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 
 import type { Pedido } from "./PedidosTable";
-import OrderDetailDrawer from "./OrderDetailDrawer";
+import OrderDetailDialog from "./OrderDetailDialog";
 import PaymentStatusBadge from "./PaymentStatusBadge";
 import type { ScheduledOrdersSummary } from "../services/pedidosApi";
 
@@ -84,8 +84,6 @@ export default function ScheduledOrdersView({
 }: ScheduledOrdersViewProps) {
   const [search, setSearch] = useState("");
   const [selectedPedido, setSelectedPedido] = useState<Pedido | null>(null);
-  const [detailItems, setDetailItems] = useState<Pedido["items"]>([]);
-  const [detailLoading, setDetailLoading] = useState(false);
 
   const groups = useMemo(() => {
     const query = search.trim().toLocaleLowerCase("es-AR");
@@ -101,19 +99,6 @@ export default function ScheduledOrdersView({
     }, {});
   }, [pedidos, search]);
 
-  async function openDetail(pedido: Pedido) {
-    setSelectedPedido(pedido);
-    setDetailItems([]);
-    setDetailLoading(true);
-    try {
-      setDetailItems((await onLoadDetail(pedido.id)) ?? []);
-    } catch (detailError) {
-      console.error(detailError);
-      setDetailItems([]);
-    } finally {
-      setDetailLoading(false);
-    }
-  }
 
   return (
     <div className="scheduled-view">
@@ -194,7 +179,7 @@ export default function ScheduledOrdersView({
                       <small>{pedido.stockDiscounted ? "Stock descontado" : "Stock reservado"}</small>
                     </div>
                     <div className="scheduled-order__actions">
-                      <button type="button" onClick={() => void openDetail(pedido)} aria-label={`Ver pedido ${pedido.id}`}><Eye size={15} /></button>
+                      <button type="button" onClick={() => setSelectedPedido(pedido)} aria-label={`Ver pedido ${pedido.id}`}><Eye size={15} /></button>
                       <button type="button" onClick={() => void onEdit(pedido)} aria-label={`Editar pedido ${pedido.id}`}><Pencil size={15} /></button>
                       <button type="button" className="danger" onClick={() => onCancel(pedido.id)} aria-label={`Cancelar pedido ${pedido.id}`}><Trash2 size={15} /></button>
                     </div>
@@ -212,16 +197,12 @@ export default function ScheduledOrdersView({
         </section>
       )}
 
-      <OrderDetailDrawer
+      {selectedPedido && <OrderDetailDialog
+        key={selectedPedido.id}
         pedido={selectedPedido}
-        items={detailLoading ? [] : detailItems}
-        totalItems={
-          detailLoading
-            ? 0
-            : (detailItems ?? []).reduce((total, item) => total + item.cantidad, 0)
-        }
+        onLoadDetail={onLoadDetail}
         onClose={() => setSelectedPedido(null)}
-      />
+      />}
     </div>
   );
 }

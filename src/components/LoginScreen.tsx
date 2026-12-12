@@ -18,7 +18,7 @@ export function SessionLoadingScreen() {
   );
 }
 
-function LoginScreen() {
+function LoginScreen({ onSuccess }: { onSuccess: () => void }) {
   const { iniciarSesion } = useAuth();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -38,6 +38,7 @@ function LoginScreen() {
       setEnviando(true);
       setError("");
       await iniciarSesion(username.trim(), password);
+      onSuccess();
     } catch (loginError) {
       setError(
         loginError instanceof ApiError
