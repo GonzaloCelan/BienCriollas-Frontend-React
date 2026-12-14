@@ -2,7 +2,7 @@ import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 
 import "../styles/orderDetailDrawer.css";
-import type { Pedido } from "./PedidosTable";
+import type { Pedido } from "../types/pedido";
 import PaymentStatusBadge from "./PaymentStatusBadge";
 
 type OrderDetailDrawerProps = {

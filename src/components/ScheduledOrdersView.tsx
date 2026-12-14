@@ -9,7 +9,7 @@ import {
   Trash2,
 } from "lucide-react";
 
-import type { Pedido } from "./PedidosTable";
+import type { Pedido } from "../types/pedido";
 import OrderDetailDialog from "./OrderDetailDialog";
 import PaymentStatusBadge from "./PaymentStatusBadge";
 import type { ScheduledOrdersSummary } from "../services/pedidosApi";

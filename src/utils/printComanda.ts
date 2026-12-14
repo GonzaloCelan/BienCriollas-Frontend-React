@@ -1,4 +1,4 @@
-import type { Pedido } from "../components/PedidosTable";
+import type { Pedido } from "../types/pedido";
 
 type ComandaItem = {
   nombre: string;

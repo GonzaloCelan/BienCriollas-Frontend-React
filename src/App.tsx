@@ -126,7 +126,7 @@ function AuthenticatedApp({
 
   const cargarPedidosPendientesTopbar = useCallback(async () => {
     try {
-      const data = await obtenerTodosLosPedidosPorEstado("PENDIENTE", 50);
+      const data = await obtenerTodosLosPedidosPorEstado("PENDIENTE", 50, false);
       setPedidosPendientes(
         data.pedidos.map((pedido) => ({
           idPedido: pedido.id,

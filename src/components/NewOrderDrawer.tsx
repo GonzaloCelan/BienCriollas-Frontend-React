@@ -14,7 +14,7 @@ import {
   type TipoPagoBackend,
   type TipoVentaBackend,
 } from "../services/pedidosApi";
-import type { Pedido } from "./PedidosTable";
+import type { Pedido } from "../types/pedido";
 
 import { obtenerStockActual, type StockItem } from "../services/stockApi";
 

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { ChefHat } from "lucide-react";
-import type { Pedido } from "./PedidosTable";
+import type { Pedido } from "../types/pedido";
 
 type Props = {
   pedidos: Pedido[];

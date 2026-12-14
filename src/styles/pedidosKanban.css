@@ -1,13 +1,7 @@
-.orders-layout-picker {
-  display: flex; width: fit-content; margin: 0 0 0 auto; padding: 3px; gap: 2px;
-  border: 1px solid #dce1e7; border-radius: 5px; background: #fff;
-}
-.orders-layout-picker button, .kanban-actions button, .kanban-bill > button:first-child {
+.kanban-actions button, .kanban-bill > button:first-child {
   display: inline-flex; align-items: center; justify-content: center; gap: 5px;
   border: 0; border-radius: 5px; background: transparent; color: inherit; font: inherit; cursor: pointer;
 }
-.orders-layout-picker button { padding: 6px 10px; font-size: .78rem; color: #505966; font-weight: 650; }
-.orders-layout-picker button[aria-pressed="true"] { background: #ffecee; color: #a22431; }
 .orders-kanban {
   --kb-text: #202938; --kb-sub: #566170; --kb-line: #dfe4e8;
   --kb-lane: #f3f4f6; --kb-card: #fff; --kb-ink: #a72534; --kb-tint: #fff0f1;
@@ -66,9 +60,7 @@
 .kanban-empty, .kanban-message { margin: 8px 2px; font-size: .82rem; }
 .kanban-ghost { position: fixed; inset: 0 auto auto 0; z-index: 10000; pointer-events: none; padding: 10px 14px; display: grid; gap: 4px; border-radius: 5px; box-shadow: 0 8px 22px #14202e33; background: white; color: #263044; font-size: .82rem; }
 body.dark-mode .orders-kanban { --kb-text: #f5f7fa; --kb-sub: #bcc6d2; --kb-line: #313c48; --kb-lane: #161e29; --kb-card: #202a36; --kb-ink: #ffb3b9; --kb-tint: #482830; }
-body.dark-mode .orders-layout-picker, body.dark-mode .kanban-ghost { background: #202a36; color: #f5f7fa; border-color: #374350; }
-body.dark-mode .orders-layout-picker button { color: #bdc7d3; }
-body.dark-mode .orders-layout-picker button[aria-pressed="true"] { background: #482830; color: #ffb3b9; }
+body.dark-mode .kanban-ghost { background: #202a36; color: #f5f7fa; border-color: #374350; }
 @media (max-width: 760px) {
   .orders-kanban { grid-template-columns: repeat(4, min(84vw, 320px)); }
   .kanban-actions button, .kanban-grip { min-height: 36px; }

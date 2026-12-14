@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ArrowRight, CalendarClock, Eye, GripVertical, Pencil, Printer, Trash2 } from "lucide-react";
-import type { Pedido } from "./PedidosTable";
+import type { Pedido } from "../types/pedido";
 import PaymentStatusBadge from "./PaymentStatusBadge";
 import "../styles/pedidosKanban.css";
 
@@ -49,13 +49,24 @@ export default function PedidosKanban(props: Props) {
     if (!el) return;
     const main = el.closest("#app-main");
     const viewport = window.visualViewport;
+    const compactDesktop = window.matchMedia(
+      "(min-width: 1400px) and (max-width: 1600px) and (min-height: 780px) and (max-height: 900px)"
+    );
+    function onScroll() {
+      if (!compactDesktop.matches) measure();
+    }
     function measure() {
       if (!el) return;
       const bottom = Math.min(
         (viewport?.offsetTop ?? 0) + (viewport?.height ?? innerHeight),
         main?.getBoundingClientRect().bottom ?? Infinity
       );
-      el.style.setProperty("--kanban-room", (bottom - el.getBoundingClientRect().top - 16) + "px");
+      let room = bottom - el.getBoundingClientRect().top - 16;
+      if (compactDesktop.matches && main) {
+        // Medir desde el inicio del contenido evita que el tablero crezca al hacer scroll.
+        room += main.clientHeight * 0.11 - main.scrollTop;
+      }
+      el.style.setProperty("--kanban-room", room + "px");
     }
     const observer = new ResizeObserver(measure);
     // Changes above the board (wrapped buttons, scheduled alerts) move its top edge.
@@ -66,14 +77,14 @@ export default function PedidosKanban(props: Props) {
     measure();
     viewport?.addEventListener("resize", measure);
     window.addEventListener("resize", measure);
-    main?.addEventListener("scroll", measure);
-    window.addEventListener("scroll", measure);
+    main?.addEventListener("scroll", onScroll);
+    window.addEventListener("scroll", onScroll);
     return () => {
       observer.disconnect();
       viewport?.removeEventListener("resize", measure);
       window.removeEventListener("resize", measure);
-      main?.removeEventListener("scroll", measure);
-      window.removeEventListener("scroll", measure);
+      main?.removeEventListener("scroll", onScroll);
+      window.removeEventListener("scroll", onScroll);
     };
   }, [loading, error]);
 

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { Client } from "@stomp/stompjs";
 import SockJS from "sockjs-client";
 
@@ -39,14 +39,27 @@ function esPedidoEvento(value: unknown): value is PedidoEvento {
   );
 }
 
-export function usePedidosRealtime(
-  onEvento: (evento: PedidoEvento) => void
-) {
-  const onEventoRef = useRef(onEvento);
+type PedidoListener = (evento: PedidoEvento) => void;
+export const PedidoListeners = createContext<Set<PedidoListener> | null>(null);
 
+export function usePedidosRealtime(onEvento: PedidoListener) {
+  const listeners = useContext(PedidoListeners);
+  const onEventoRef = useRef(onEvento);
   useEffect(() => {
     onEventoRef.current = onEvento;
   }, [onEvento]);
+
+  useEffect(() => {
+    if (!listeners) return;
+    const listener: PedidoListener = evento => onEventoRef.current(evento);
+    listeners.add(listener);
+    return () => { listeners.delete(listener); };
+  }, [listeners]);
+}
+
+// One connection for the authenticated session, even outside the orders screen.
+export function useSessionRealtime(onCatalogChange: () => void) {
+  const [listeners] = useState(() => new Set<PedidoListener>());
 
   useEffect(() => {
     const token = obtenerAccessToken();
@@ -67,7 +80,11 @@ export function usePedidosRealtime(
     });
 
     client.onConnect = () => {
-      console.info("WebSocket de pedidos conectado");
+      client.subscribe("/topic/catalogo", message => {
+        if (message.body === "PRECIOS_ACTUALIZADOS") onCatalogChange();
+      });
+      // Reconcile changes missed while disconnected, after subscribing.
+      onCatalogChange();
 
       client.subscribe("/topic/pedidos", (mensaje) => {
         try {
@@ -78,7 +95,7 @@ export function usePedidosRealtime(
             return;
           }
 
-          onEventoRef.current(evento);
+          listeners.forEach(listener => listener(evento));
         } catch (error) {
           console.error("Evento de pedido inválido", error);
         }
@@ -98,5 +115,6 @@ export function usePedidosRealtime(
     return () => {
       void client.deactivate();
     };
-  }, []);
+  }, [listeners, onCatalogChange]);
+  return listeners;
 }

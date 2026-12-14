@@ -1,13 +1,13 @@
 import {
-  ArrowDownLeft, ArrowUpRight, Bell, BookOpen, ChartNoAxesCombined, ChefHat,
-  ChevronDown, ClipboardList, Factory, KeyRound, Layers3, LockKeyhole, LogOut, Menu, Moon, Package,
+  ArrowDownLeft, ArrowUpRight, Bell, BookOpen, ChartNoAxesCombined,
+  ClipboardList, Factory, KeyRound, Layers3, LockKeyhole, LogOut, Menu, Moon, Package,
   PanelLeftClose, PanelLeftOpen, ShoppingBag, Sun, UserRound, UsersRound,
   Wheat, X, type LucideIcon,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import type { Usuario } from "../services/authApi";
-import { isPageAvailable, productionEnabled } from "../config/navigation";
+import { isPageAvailable } from "../config/navigation";
 
 export type AppPage = "pedidos" | "catalogo" | "stock" | "ingresos" | "egresos"
   | "estadisticas" | "usuarios" | "empleados" | "proveedores"
@@ -47,14 +47,11 @@ export default function Sidebar({ collapsed, onToggle, activePage, onChangePage,
   pedidosPendientes = [], darkMode, onToggleTheme, usuario, onLogout,
   onChangePassword, onHoverChange }: SidebarProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [productionOpen, setProductionOpen] = useState(false);
   const [panel, setPanel] = useState<"account" | "notifications" | null>(null);
   const sidebarRef = useRef<HTMLElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const actionsRef = useRef<HTMLDivElement>(null);
   const admin = usuario.rol === "ADMINISTRADOR";
-  const inProduction = productionItems.some((item) => item.page === activePage);
-  const showProductionMenu = productionOpen || !productionEnabled;
 
   useEffect(() => {
     if (!panel) return;
@@ -117,11 +114,11 @@ export default function Sidebar({ collapsed, onToggle, activePage, onChangePage,
     setPanel(null);
   }
 
-  function renderItem(item: MenuItem, child = false) {
+  function renderItem(item: MenuItem) {
     const locked = !isPageAvailable(item.page);
     const active = !locked && activePage === item.page;
     return <button key={item.page} type="button"
-      className={`bc-nav-item ${active ? "is-active" : ""} ${child ? "bc-nav-item--child" : ""}`}
+      className={`bc-nav-item ${active ? "is-active" : ""}`}
       disabled={locked}
       aria-current={active ? "page" : undefined} aria-label={item.label}
       title={locked ? `${item.label}: pendiente de habilitación` : item.label}
@@ -179,27 +176,13 @@ export default function Sidebar({ collapsed, onToggle, activePage, onChangePage,
       </div>
       <nav className="bc-sidebar-nav" aria-label="Navegación principal">
         <div className="bc-nav-group"><p className="bc-nav-heading">Operación</p>
-          {operationItems.map((item) => renderItem(item))}
-          <button type="button" className={`bc-nav-item bc-production-toggle ${inProduction ? "is-parent-active" : ""}`}
-            disabled={!productionEnabled}
-            aria-label="Producción" title={productionEnabled ? "Producción" : "Producción: pendiente de habilitación"}
-            aria-expanded={showProductionMenu && (!collapsed || mobileOpen)} aria-controls="production-menu"
-            onClick={() => {
-              if (collapsed && !mobileOpen) { onToggle(); setProductionOpen(true); }
-              else setProductionOpen((open) => !open);
-            }}>
-            <ChefHat size={19} strokeWidth={1.8} aria-hidden="true" /><span className="bc-nav-label">Producción</span>
-            {productionEnabled
-              ? <ChevronDown size={15} className={`bc-nav-chevron ${productionOpen ? "is-open" : ""}`} />
-              : <LockKeyhole size={14} className="bc-nav-lock" aria-hidden="true" />}
-          </button>
-          <div id="production-menu" className={`bc-submenu ${showProductionMenu ? "bc-submenu--open" : ""}`}
-            inert={!showProductionMenu || (collapsed && !mobileOpen)}>
-            <div className="bc-submenu-inner">{productionItems.map((item) => renderItem(item, true))}</div>
-          </div>
+          {operationItems.map(renderItem)}
+        </div>
+        <div className="bc-nav-group"><p className="bc-nav-heading">Producción</p>
+          {productionItems.map(renderItem)}
         </div>
         {admin && <div className="bc-nav-group"><p className="bc-nav-heading">Administración</p>
-          {managementItems.map((item) => renderItem(item))}
+          {managementItems.map(renderItem)}
         </div>}
       </nav>
       <footer className="bc-sidebar-footer">

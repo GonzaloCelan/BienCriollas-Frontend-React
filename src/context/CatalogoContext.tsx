@@ -12,6 +12,7 @@ import {
   type ActualizarPreciosCatalogoPayload,
   type CatalogoItem,
 } from "../services/catalogoApi";
+import { PedidoListeners, useSessionRealtime } from "../hooks/usePedidosRealtime";
 import { CatalogoContext } from "./catalogoContextBase";
 
 const CATALOGO_CACHE_KEY = "bien-criollas-catalogo-v1";
@@ -91,11 +92,13 @@ export function CatalogoProvider({ children }: PropsWithChildren) {
   const mountedRef = useRef(true);
   const requestRef = useRef<Promise<boolean> | null>(null);
   const necesitaReintentoRef = useRef(false);
+  const pendingRefresh = useRef(false);
+  const refreshTimer = useRef<number | undefined>(undefined);
 
   const recargarCatalogo = useCallback(async () => {
     if (requestRef.current) return requestRef.current;
 
-    const request = (async () => {
+    const cargar = async () => {
       if (mountedRef.current) setCatalogoLoading(true);
       let ultimoError: unknown = null;
 
@@ -104,7 +107,9 @@ export function CatalogoProvider({ children }: PropsWithChildren) {
         if (delay > 0) await esperar(delay);
 
         try {
+          if (!mountedRef.current || pendingRefresh.current) return false;
           const data = await obtenerCatalogoApi({ force: true });
+          if (!mountedRef.current || pendingRefresh.current) return false;
           if (data.length === 0) {
             throw new Error("El catálogo no contiene variedades activas.");
           }
@@ -129,6 +134,7 @@ export function CatalogoProvider({ children }: PropsWithChildren) {
         }
       }
 
+      if (!mountedRef.current || pendingRefresh.current) return false;
       necesitaReintentoRef.current = true;
       const tieneRespaldo = catalogoRef.current.length > 0;
 
@@ -143,6 +149,15 @@ export function CatalogoProvider({ children }: PropsWithChildren) {
 
       console.error("No se pudo cargar el catálogo.", ultimoError);
       return false;
+    };
+
+    const request = (async () => {
+      let loaded: boolean;
+      do {
+        pendingRefresh.current = false;
+        loaded = await cargar();
+      } while (mountedRef.current && pendingRefresh.current);
+      return loaded;
     })();
 
     requestRef.current = request;
@@ -155,9 +170,22 @@ export function CatalogoProvider({ children }: PropsWithChildren) {
     }
   }, []);
 
+  const sincronizarCatalogo = useCallback(() => {
+    if (!mountedRef.current) return;
+    window.clearTimeout(refreshTimer.current);
+    if (requestRef.current) {
+      pendingRefresh.current = true;
+      return;
+    }
+    refreshTimer.current = window.setTimeout(() => void recargarCatalogo(), 80);
+  }, [recargarCatalogo]);
+
+  const listeners = useSessionRealtime(sincronizarCatalogo);
+
   useEffect(() => {
     mountedRef.current = true;
-    void recargarCatalogo();
+    // Fall back to HTTP if the initial WebSocket handshake is slow or unavailable.
+    refreshTimer.current = window.setTimeout(() => void recargarCatalogo(), 400);
 
     function reintentarAlVolverInternet() {
       if (necesitaReintentoRef.current) void recargarCatalogo();
@@ -173,6 +201,7 @@ export function CatalogoProvider({ children }: PropsWithChildren) {
 
     return () => {
       mountedRef.current = false;
+      window.clearTimeout(refreshTimer.current);
       window.clearInterval(interval);
       window.removeEventListener("online", reintentarAlVolverInternet);
     };
@@ -184,6 +213,9 @@ export function CatalogoProvider({ children }: PropsWithChildren) {
   ) {
     await actualizarPreciosCatalogoApi(idVariedad, precios);
 
+    if (!mountedRef.current) return;
+    // Reconcile a delayed PUT response with any newer edits from another device.
+    sincronizarCatalogo();
     setCatalogo((actual) => {
       const actualizado = actual.map((item) =>
         item.id_variedad === idVariedad ? { ...item, ...precios } : item
@@ -205,7 +237,7 @@ export function CatalogoProvider({ children }: PropsWithChildren) {
         actualizarPreciosCatalogo,
       }}
     >
-      {children}
+      <PedidoListeners.Provider value={listeners}>{children}</PedidoListeners.Provider>
     </CatalogoContext.Provider>
   );
 }

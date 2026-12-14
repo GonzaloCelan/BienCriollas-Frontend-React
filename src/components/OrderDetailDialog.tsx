@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
-import type { Pedido } from "./PedidosTable";
+import type { Pedido } from "../types/pedido";
 import PaymentStatusBadge from "./PaymentStatusBadge";
 import "../styles/orderDetailDialog.css";
 

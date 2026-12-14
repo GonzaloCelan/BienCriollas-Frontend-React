@@ -1,0 +1,58 @@
+.orders-eta-controls {
+  max-width: 100%;
+  min-height: 26px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+.orders-eta-trigger {
+  max-width: 100%;
+  min-height: 26px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 0;
+  background: transparent;
+  color: #8290a2;
+  font: 800 12px/1 "Plus Jakarta Sans", system-ui, sans-serif;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.orders-eta-trigger:hover { color: #ef4040; }
+.orders-eta-trigger:focus-visible { outline: 2px solid #ef4040; outline-offset: 3px; }
+.orders-eta-trigger > svg { flex: none; }
+.orders-eta-edit {
+  width: 19px;
+  min-height: 26px;
+  padding: 0;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  border: 0;
+  background: transparent;
+  color: #94a3b8;
+  cursor: pointer;
+}
+.orders-eta-edit:hover { color: #ef4040; }
+.orders-eta-edit:focus-visible { outline: 2px solid #ef4040; outline-offset: 2px; }
+.orders-delivery-eta { display: inline-flex; align-items: center; font-size: 15px; font-weight: 850; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.orders-delivery-eta--normal { color: #087451; }
+.orders-delivery-eta--warning { color: #9a6110; }
+.orders-delivery-eta--critical,
+.orders-delivery-eta--finished { color: #be123c; }
+.orders-delivery-eta--empty { color: #8290a2; white-space: nowrap; }
+body.dark-mode .orders-eta-controls .orders-delivery-eta--normal { color: #7ae6b9; }
+body.dark-mode .orders-eta-controls .orders-delivery-eta--warning { color: #ffd58c; }
+body.dark-mode .orders-eta-controls .orders-delivery-eta--critical,
+body.dark-mode .orders-eta-controls .orders-delivery-eta--finished { color: #ff9ba4; }
+body.dark-mode .orders-delivery-eta--empty { color: #aebcd0; }
+body.dark-mode .orders-eta-trigger { color: #aebcd0; }
+body.dark-mode .orders-eta-trigger:hover { color: #ff777c; }
+
+@media (max-width: 760px) {
+  .orders-eta-controls .orders-delivery-eta { font-size: 13px; }
+  .orders-eta-controls .orders-eta-trigger,
+  .orders-eta-controls .orders-eta-edit { min-height: 22px; }
+}

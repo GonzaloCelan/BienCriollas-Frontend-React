@@ -1,4 +1,4 @@
-import type { Pedido, EstadoPedidoFrontend } from "../components/PedidosTable";
+import type { Pedido, EstadoPedidoFrontend } from "../types/pedido";
 import { API_URL } from "../config/api";
 import { apiFetch, crearApiError } from "./httpClient";
 
@@ -31,7 +31,10 @@ export type PedidoRequestDTO = {
   detalles: PedidoDetalleRequestDTO[];
 };
 
+type ItemListado = Pick<PedidoDetalleResponseDTO, "idVariedad" | "nombreVariedad" | "cantidad">;
+
 type PedidoResponseDTO = {
+  detalles?: ItemListado[];
   idPedido: number;
   cliente: string;
   tipoVenta: string;
@@ -141,6 +144,11 @@ function formatearHorario(horaEntrega: string | null): string {
 function mapPedido(pedido: PedidoResponseDTO): Pedido {
   return {
     id: pedido.idPedido,
+    items: pedido.detalles?.map(item => ({
+      idVariedad: Number(item.idVariedad),
+      nombre: item.nombreVariedad,
+      cantidad: Number(item.cantidad),
+    })),
     cliente: pedido.cliente,
     tipoVenta: normalizarTipoVenta(pedido.tipoVenta),
     pago: normalizarTipoPago(pedido.tipoPago),
@@ -168,10 +176,11 @@ async function procesar<T>(response: Response, fallback: string): Promise<T> {
 export async function obtenerPaginaPedidosPorEstado(
   estado: EstadoBackend,
   page = 0,
-  size = 20
+  size = 20,
+  incluirDetalles = true
 ): Promise<PaginaPedidos> {
   const response = await apiFetch(
-    `${API_URL}/api/v2/pedido/pedido-estado/${estado}?page=${page}&size=${size}`
+    `${API_URL}/api/v2/pedido/pedido-estado/${estado}?page=${page}&size=${size}&incluirDetalles=${incluirDetalles}`
   );
 
   if (!response.ok) {
@@ -202,9 +211,10 @@ export async function obtenerPedidosPorEstado(
 
 export async function obtenerTodosLosPedidosPorEstado(
   estado: EstadoBackend,
-  size = 50
+  size = 50,
+  incluirDetalles = true
 ): Promise<{ pedidos: Pedido[]; totalElements: number }> {
-  const primeraPagina = await obtenerPaginaPedidosPorEstado(estado, 0, size);
+  const primeraPagina = await obtenerPaginaPedidosPorEstado(estado, 0, size, incluirDetalles);
 
   if (primeraPagina.totalPages <= 1) {
     return {
@@ -215,7 +225,7 @@ export async function obtenerTodosLosPedidosPorEstado(
 
   const paginasRestantes = await Promise.all(
     Array.from({ length: primeraPagina.totalPages - 1 }, (_, index) =>
-      obtenerPaginaPedidosPorEstado(estado, index + 1, size)
+      obtenerPaginaPedidosPorEstado(estado, index + 1, size, incluirDetalles)
     )
   );
 
@@ -382,7 +392,7 @@ export async function obtenerDetallePedidoApi(
 export async function obtenerPedidosPendientesNotificacion(): Promise<
   PedidoNotificacionDTO[]
 > {
-  const data = await obtenerTodosLosPedidosPorEstado("PENDIENTE");
+  const data = await obtenerTodosLosPedidosPorEstado("PENDIENTE", 50, false);
 
   return data.pedidos.map((pedido) => ({
 	    idPedido: pedido.id,

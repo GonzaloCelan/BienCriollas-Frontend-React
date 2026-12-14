@@ -1,5 +1,3 @@
-@import "./kpiCard.css";
-
 .app-content:has(.orders-page) {
   scrollbar-gutter: stable;
 }
@@ -281,16 +279,7 @@ body.dark-mode .orders-scheduled-alert { border:1px solid rgba(185,201,221,.12);
 body.dark-mode .orders-scheduled-alert--tomorrow { color:#a9c3ff; background:linear-gradient(110deg,#1e2c46,#17212c); }
 body.dark-mode .orders-scheduled-alert span { color:#c0cbd9; }
 
-/* KPI */
-.orders-stats {
-  width: 100%;
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
-  margin: 16px 0 0;
-}
-
-/* CONTENIDO: TABLA + STOCK */
+/* Tablero de pedidos */
 .orders-content-grid {
   width: 100%;
 
@@ -304,7 +293,7 @@ body.dark-mode .orders-scheduled-alert span { color:#c0cbd9; }
   grid-template-columns: minmax(0, 1fr);
 }
 
-/* PANEL TABLA */
+/* Panel del tablero */
 .orders-panel {
   margin-top: 30px;
   width: 100%;
@@ -417,7 +406,6 @@ body.dark-mode .orders-error {
    KPI CARDS DE PEDIDOS
 ========================================================= */
 
-body.dark-mode .orders-stats > *,
 body.dark-mode .kpi-card,
 body.dark-mode .kpi-card--orders,
 body.dark-mode .orders-stat-card,
@@ -434,7 +422,6 @@ body.dark-mode .status-card {
     inset 0 1px 0 rgba(255, 255, 255, 0.04);
 }
 
-body.dark-mode .orders-stats > *:hover,
 body.dark-mode .kpi-card:hover,
 body.dark-mode .orders-stat-card:hover,
 body.dark-mode .status-card:hover {
@@ -445,10 +432,6 @@ body.dark-mode .status-card:hover {
     inset 0 1px 0 rgba(255, 255, 255, 0.05);
 }
 
-body.dark-mode .orders-stats h3,
-body.dark-mode .orders-stats h4,
-body.dark-mode .orders-stats strong,
-body.dark-mode .orders-stats b,
 body.dark-mode .kpi-card h3,
 body.dark-mode .kpi-card h4,
 body.dark-mode .kpi-card strong,
@@ -464,9 +447,6 @@ body.dark-mode .status-card b {
   color: #f8fafc;
 }
 
-body.dark-mode .orders-stats span,
-body.dark-mode .orders-stats small,
-body.dark-mode .orders-stats p,
 body.dark-mode .kpi-card span,
 body.dark-mode .kpi-card small,
 body.dark-mode .kpi-card p,
@@ -479,7 +459,6 @@ body.dark-mode .status-card p {
   color: #c4ccd8;
 }
 
-body.dark-mode .orders-stats button,
 body.dark-mode .kpi-card button,
 body.dark-mode .orders-stat-card button,
 body.dark-mode .status-card button {
@@ -488,7 +467,6 @@ body.dark-mode .status-card button {
   border: 1px solid rgba(243, 67, 67, 0.18);
 }
 
-body.dark-mode .orders-stats button:hover,
 body.dark-mode .kpi-card button:hover,
 body.dark-mode .orders-stat-card button:hover,
 body.dark-mode .status-card button:hover {
@@ -496,39 +474,8 @@ body.dark-mode .status-card button:hover {
   color: #ffffff;
 }
 
-/* Primer KPI activo / filtrado */
-body.dark-mode .orders-stats > *:first-child {
-  border-color: rgba(243, 67, 67, 0.3);
-  box-shadow:
-    0 20px 44px rgba(0, 0, 0, 0.38),
-    0 14px 34px rgba(243, 67, 67, 0.13),
-    inset 0 -5px 0 rgba(243, 67, 67, 0.95),
-    inset 0 1px 0 rgba(255, 255, 255, 0.05);
-}
-
-/* =========================================================
-   TABLA PEDIDOS OSCURA
-========================================================= */
-
 body.dark-mode .orders-panel {
   background: transparent;
-}
-
-body.dark-mode .orders-table,
-body.dark-mode .orders-table-wrap,
-body.dark-mode .orders-table-wrapper,
-body.dark-mode .pedidos-table,
-body.dark-mode .pedidos-table-wrap,
-body.dark-mode .pedidos-table-wrapper {
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.025), rgba(255, 255, 255, 0.01)),
-    #121821;
-
-  border: 1px solid rgba(255, 255, 255, 0.07);
-
-  box-shadow:
-    0 22px 46px rgba(0, 0, 0, 0.35),
-    inset 0 1px 0 rgba(255, 255, 255, 0.035);
 }
 
 body.dark-mode table {
@@ -564,47 +511,12 @@ body.dark-mode tbody td {
   border-color: rgba(255, 255, 255, 0.055);
 }
 
-body.dark-mode tbody td *,
-body.dark-mode .orders-table td,
-body.dark-mode .orders-table td *,
-body.dark-mode .pedidos-table td,
-body.dark-mode .pedidos-table td * {
-  color: #dbe4ee;
-}
-
-body.dark-mode tbody td strong,
-body.dark-mode .orders-table strong,
-body.dark-mode .pedidos-table strong {
-  color: #f8fafc;
-}
+body.dark-mode tbody td * { color: #dbe4ee; }
+body.dark-mode tbody td strong { color: #f8fafc; }
 
 body.dark-mode tbody td span,
 body.dark-mode tbody td small {
   color: #a7b0bf;
-}
-
-body.dark-mode .orders-table a,
-body.dark-mode .pedidos-table a {
-  color: #ff6b6b;
-}
-
-body.dark-mode .orders-table .payment-transfer,
-body.dark-mode .orders-table .transferencia,
-body.dark-mode .pedidos-table .payment-transfer,
-body.dark-mode .pedidos-table .transferencia {
-  color: #60a5fa;
-}
-
-body.dark-mode .orders-table .pedidos-ya,
-body.dark-mode .pedidos-table .pedidos-ya {
-  color: #ff6b6b;
-}
-
-body.dark-mode .orders-table .orders-total,
-body.dark-mode .pedidos-table .orders-total,
-body.dark-mode .orders-table tbody td:nth-child(6) {
-  color: #f8fafc;
-  font-weight: 900;
 }
 
 /* ESTADOS */
@@ -614,14 +526,6 @@ body.dark-mode .pedido-estado {
   background: rgba(16, 185, 129, 0.14);
   color: #6ee7b7;
   border: 1px solid rgba(16, 185, 129, 0.24);
-}
-
-/* ACCIONES TABLA */
-body.dark-mode .orders-table button,
-body.dark-mode .pedidos-table button,
-body.dark-mode .orders-table svg,
-body.dark-mode .pedidos-table svg {
-  color: #f34343;
 }
 
 /* EMPTY STATE TABLA */
@@ -734,23 +638,7 @@ body.dark-mode .orders-page label {
   }
 }
 
-@media (max-width: 1200px) {
-  .orders-stats {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 900px) {
-  .orders-stats {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
 @media (max-width: 600px) {
-  .orders-stats {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-
   .orders-toolbar {
     width: 100%;
   }
@@ -845,7 +733,6 @@ body.dark-mode .production-summary {
 .production-summary dt { font-size: .8rem; color: var(--production-muted, #495463); }
 .production-summary dd { margin: 0; color: var(--production-count, #25364a); font-size: 1rem; font-weight: 750; line-height: 1.15; font-variant-numeric: tabular-nums; }
 .production-summary button { color: var(--production-accent, #b23040); font: inherit; text-decoration: underline; cursor: pointer; background: none; border: none; }
-.orders-page .orders-mobile-card, .orders-page .kpi-filter-card--active { animation: none; }
 
 @media (max-width: 650px) {
   .production-summary { grid-template-columns: minmax(0, 1fr); gap: 2px; padding: 7px 12px; }
@@ -869,12 +756,11 @@ body.dark-mode .production-summary {
 
 .orders-daily-toolbar {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
   align-items: center;
   gap: 8px;
   margin-block: 12px;
 }
-.orders-stats + .orders-daily-toolbar { margin-top: 32px; }
 .orders-daily-toolbar .orders-hero__actions {
   margin: 0;
   justify-self: start;
@@ -882,12 +768,9 @@ body.dark-mode .production-summary {
   align-items: center;
 }
 .orders-daily-toolbar .orders-new-button { display: inline-flex; }
-.orders-daily-toolbar .orders-layout-picker { justify-self: end; }
 .orders-daily-toolbar .production-summary { grid-column: 1 / -1; justify-self: start; }
 .orders-navigation-row ~ .scheduled-view { margin-top: 12px; }
 @media (max-width: 640px) {
-  .orders-daily-toolbar .orders-layout-picker button span { display: none; }
-  .orders-daily-toolbar .orders-layout-picker button { min-height: 32px; padding-inline: 6px; }
   .orders-daily-toolbar .orders-hero__actions { gap: 4px; }
   .orders-daily-toolbar .orders-hero__actions button { padding-inline: 8px; font-size: 10px; letter-spacing: .02em; }
 }

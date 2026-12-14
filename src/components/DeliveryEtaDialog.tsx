@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Clock3, X } from "lucide-react";
 
-import type { Pedido } from "./PedidosTable";
+import type { Pedido } from "../types/pedido";
 import { parseOptionalEtaMinutes } from "../utils/deliveryEta";
 import "../styles/deliveryEta.css";
 
