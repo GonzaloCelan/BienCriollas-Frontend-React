@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   CalendarClock,
@@ -12,7 +12,7 @@ import {
 import type { Pedido } from "../types/pedido";
 import OrderDetailDialog from "./OrderDetailDialog";
 import PaymentStatusBadge from "./PaymentStatusBadge";
-import type { ScheduledOrdersSummary } from "../services/pedidosApi";
+import type { AgendaQuery, AgendaTotals, ScheduledOrdersSummary } from "../services/pedidosApi";
 
 import "../styles/scheduledOrders.css";
 
@@ -23,7 +23,11 @@ type ScheduledOrdersViewProps = {
   error: string;
   selectedDate: string;
   onDateChange: (date: string) => void;
-  onClearDate: () => void;
+  query: AgendaQuery;
+  pagination: { totalElements: number; totalPages: number; totalsByDate: AgendaTotals };
+  setQuery: (next: AgendaQuery) => void;
+  search: string;
+  onSearch: (value: string) => void;
   onEdit: (pedido: Pedido) => void | Promise<void>;
   onCancel: (idPedido: number) => void;
   onChangePaymentStatus: (pedido: Pedido) => void;
@@ -64,6 +68,10 @@ function money(value: number) {
   }).format(value);
 }
 
+function unitsLabel(count: number) {
+  return `${count.toLocaleString("es-AR")} ${count === 1 ? "empanada" : "empanadas"}`;
+}
+
 function totalUnits(pedido: Pedido) {
   return (pedido.items ?? []).reduce((total, item) => total + item.cantidad, 0);
 }
@@ -75,29 +83,31 @@ export default function ScheduledOrdersView({
   error,
   selectedDate,
   onDateChange,
-  onClearDate,
+  query, pagination, setQuery, search, onSearch,
   onEdit,
   onCancel,
   onChangePaymentStatus,
   updatingPaymentId = null,
   onLoadDetail,
 }: ScheduledOrdersViewProps) {
-  const [search, setSearch] = useState("");
+  const toolbar = useRef<HTMLElement>(null);
+  const { page, size } = query;
+  const { totalElements, totalPages, totalsByDate } = pagination;
+  const firstPage = Math.max(0, Math.min(page - 2, totalPages - 5));
+  function goToPage(next: number) {
+    if (next === page) return;
+    toolbar.current?.scrollIntoView({ block: "start" });
+    setQuery({ ...query, page: next });
+  }
   const [selectedPedido, setSelectedPedido] = useState<Pedido | null>(null);
 
   const groups = useMemo(() => {
-    const query = search.trim().toLocaleLowerCase("es-AR");
-    const filtered = query
-      ? pedidos.filter((pedido) =>
-          pedido.cliente.toLocaleLowerCase("es-AR").includes(query)
-        )
-      : pedidos;
-    return filtered.reduce<Record<string, Pedido[]>>((result, pedido) => {
+    return pedidos.reduce<Record<string, Pedido[]>>((result, pedido) => {
       const date = pedido.fechaEntrega ?? "Sin fecha";
       (result[date] ??= []).push(pedido);
       return result;
     }, {});
-  }, [pedidos, search]);
+  }, [pedidos]);
 
 
   return (
@@ -118,12 +128,12 @@ export default function ScheduledOrdersView({
         </div>
       </section>
 
-      <section className="scheduled-toolbar">
+      <section className="scheduled-toolbar" ref={toolbar}>
         <label>
           <Search size={16} />
           <input
             value={search}
-            onChange={(event) => setSearch(event.target.value)}
+            onChange={(event) => onSearch(event.target.value)}
             placeholder="Buscar por cliente..."
           />
         </label>
@@ -135,9 +145,21 @@ export default function ScheduledOrdersView({
             onChange={(event) => onDateChange(event.target.value)}
             aria-label="Filtrar programados por fecha"
           />
-          {selectedDate && <button type="button" onClick={onClearDate}>Limpiar</button>}
+          {selectedDate && <button type="button" onClick={() => onDateChange("")}>Limpiar</button>}
         </div>
       </section>
+
+      <div className="agenda-range">
+        <label>Por página
+          <select value={size} onChange={event => setQuery({ ...query, page: 0, size: Number(event.target.value) })}>
+            {[10, 20, 50, 100].map(n => <option key={n} value={n}>{n}</option>)}
+          </select>
+        </label>
+        <span aria-live="polite">
+          {!loading && !error && totalElements > 0 &&
+            `Mostrando ${page * size + 1}–${page * size + pedidos.length} de ${totalElements} pedidos`}
+        </span>
+      </div>
 
       {error && <div className="scheduled-error"><AlertTriangle size={17} />{error}</div>}
 
@@ -147,54 +169,85 @@ export default function ScheduledOrdersView({
         <div className="scheduled-groups">
           {Object.entries(groups).map(([date, dateOrders], groupIndex) => (
             <section className="scheduled-group" key={date} style={{ animationDelay: `${groupIndex * 0.05}s` }}>
-              <header>
-                <span>{date === "Sin fecha" ? date : groupLabel(date)}</span>
-                <strong>{dateOrders.length} {dateOrders.length === 1 ? "pedido" : "pedidos"}</strong>
-              </header>
+              <div className="scheduled-group__head">
+                <header>
+                  <span>{date === "Sin fecha" ? date : groupLabel(date)}</span>
+                  <strong>
+                    {totalsByDate[date] && <>
+                      {totalsByDate[date].orders} {totalsByDate[date].orders === 1 ? "pedido" : "pedidos"}
+                      {" · "}{unitsLabel(totalsByDate[date].units)}
+                    </>}
+                  </strong>
+                </header>
+                <div className="scheduled-columns" aria-hidden="true">
+                  <span>Horario</span><span>Cliente</span><span>Pedido</span>
+                  <span>Variedades</span><span>Unidades</span><span>Total</span>
+                  <span>Pago</span><span>Estado</span><span>Acciones</span>
+                </div>
+              </div>
               <div className="scheduled-list">
-                {dateOrders.map((pedido, index) => (
-                  <article className="scheduled-order" key={pedido.id} style={{ animationDelay: `${index * 0.045}s` }}>
-                    <div className="scheduled-order__time">
-                      <span><CalendarClock size={14} /> Programado</span>
-                      <strong>{pedido.horario === "-" ? "Sin hora" : pedido.horario.slice(0, 5)}</strong>
-                    </div>
-                    <div className="scheduled-order__client">
-                      <strong>{pedido.cliente || "Sin cliente"}</strong>
-                      <span>Pedido #{pedido.id} · {pedido.tipoVenta}</span>
+                {dateOrders.map((pedido, index) => {
+                  const hourChange = index > 0 &&
+                    pedido.horario.slice(0, 2) !== dateOrders[index - 1].horario.slice(0, 2);
+                  const varieties = pedido.items?.map(item => `${item.nombre} ×${item.cantidad}`).join(" · ");
+                  const units = totalUnits(pedido);
+                  return (
+                    <article className={`scheduled-order${hourChange ? " scheduled-order--hour" : ""}`} key={pedido.id}>
+                      <strong className="scheduled-order__time">
+                        {pedido.horario === "-" ? "Sin hora" : pedido.horario.slice(0, 5)}
+                      </strong>
+                      <div className="scheduled-order__client">
+                        <strong title={pedido.cliente}>{pedido.cliente || "Sin cliente"}</strong>
+                        <small>{pedido.tipoVenta}</small>
+                      </div>
+                      <span className="scheduled-order__number">#{pedido.id}</span>
+                      <span className="scheduled-order__varieties" title={varieties}>
+                        {varieties || "Ver detalle"}
+                      </span>
+                      <strong className="scheduled-order__units" title={varieties ? unitsLabel(units) : undefined}>
+                        {varieties ? units : "—"}<span> unid.</span>
+                      </strong>
+                      <strong className="scheduled-order__total">{money(pedido.total)}</strong>
                       <div className="scheduled-order__payment">
-                        <small>Estado de pago</small>
                         <PaymentStatusBadge
                           pagado={pedido.pagado}
                           onClick={pedido.estado === "Entregado" || pedido.estado === "Cancelado" ? undefined : () => onChangePaymentStatus(pedido)}
                           busy={updatingPaymentId === pedido.id}
                         />
                       </div>
-                    </div>
-                    <div className="scheduled-order__facts">
-                      <span><strong>{totalUnits(pedido)}</strong> empanadas</span>
-                      <span><strong>{money(pedido.total)}</strong> total</span>
-                    </div>
-                    <div className="scheduled-order__status">
-                      <span>{pedido.estado}</span>
-                      <small>{pedido.stockDiscounted ? "Stock descontado" : "Stock reservado"}</small>
-                    </div>
-                    <div className="scheduled-order__actions">
-                      <button type="button" onClick={() => setSelectedPedido(pedido)} aria-label={`Ver pedido ${pedido.id}`}><Eye size={15} /></button>
-                      <button type="button" onClick={() => void onEdit(pedido)} aria-label={`Editar pedido ${pedido.id}`}><Pencil size={15} /></button>
-                      <button type="button" className="danger" onClick={() => onCancel(pedido.id)} aria-label={`Cancelar pedido ${pedido.id}`}><Trash2 size={15} /></button>
-                    </div>
-                  </article>
-                ))}
+                      <div className="scheduled-order__status">
+                        <span>{pedido.estado}</span>
+                        <small>{pedido.stockDiscounted ? "Stock descontado" : "Stock reservado"}</small>
+                      </div>
+                      <div className="scheduled-order__actions">
+                        <button type="button" onClick={() => setSelectedPedido(pedido)} aria-label={`Ver pedido ${pedido.id}`}><Eye size={15} /></button>
+                        <button type="button" onClick={() => void onEdit(pedido)} aria-label={`Editar pedido ${pedido.id}`}><Pencil size={15} /></button>
+                        <button type="button" className="danger" onClick={() => onCancel(pedido.id)} aria-label={`Cancelar pedido ${pedido.id}`}><Trash2 size={15} /></button>
+                      </div>
+                    </article>
+                  );
+                })}
               </div>
             </section>
           ))}
         </div>
       ) : (
-        <section className="scheduled-empty">
+        <section className="scheduled-empty" hidden={!!error}>
           <span><CalendarClock size={28} /></span>
-          <h3>No hay pedidos programados.</h3>
-          <p>Los pedidos para fechas futuras aparecerán acá.</p>
+          <h3>{query.cliente || selectedDate ? "No hay coincidencias." : "No hay pedidos programados."}</h3>
+          <p>{query.cliente || selectedDate ? "Probá con otro cliente o fecha." : "Los pedidos para fechas futuras aparecerán acá."}</p>
         </section>
+      )}
+
+      {!loading && totalPages > 1 && pedidos.length > 0 && (
+        <nav className="agenda-pagination" aria-label="Páginas de pedidos programados">
+          <button type="button" disabled={page === 0} onClick={() => goToPage(page - 1)} aria-label="Página anterior">‹</button>
+          {Array.from({ length: Math.min(5, totalPages) }, (_, i) => firstPage + i).map(n => (
+            <button type="button" key={n} aria-current={page === n ? "page" : undefined}
+              onClick={() => goToPage(n)}>{n + 1}</button>
+          ))}
+          <button type="button" disabled={page + 1 >= totalPages} onClick={() => goToPage(page + 1)} aria-label="Página siguiente">›</button>
+        </nav>
       )}
 
       {selectedPedido && <OrderDetailDialog

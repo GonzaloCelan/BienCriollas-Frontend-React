@@ -254,16 +254,40 @@ export async function obtenerPedidosDelDia(): Promise<Pedido[]> {
   ];
 }
 
+export type AgendaQuery = { page: number; size: number; cliente: string };
+export type AgendaTotals = Record<string, { orders: number; units: number }>;
+
 export async function obtenerPedidosProgramadosApi(
-  fecha?: string
-): Promise<Pedido[]> {
-  const params = fecha ? `?fecha=${encodeURIComponent(fecha)}` : "";
-  const data = await procesar<PedidoResponseDTO[] | PageResponse<PedidoResponseDTO>>(
-    await apiFetch(`${API_URL}/api/v2/pedido/programados${params}`),
+  fecha: string,
+  { page, size, cliente }: AgendaQuery
+) {
+  const params = new URLSearchParams({ page: String(page), size: String(size) });
+  if (fecha) params.set("fecha", fecha);
+  if (cliente) params.set("cliente", cliente);
+  type AgendaPage = PageResponse<PedidoResponseDTO> & { totalsByDate: AgendaTotals };
+  const data = await procesar<AgendaPage | PedidoResponseDTO[]>(
+    await apiFetch(`${API_URL}/api/v2/pedido/programados?${params}`),
     "No se pudieron cargar los pedidos programados."
   );
-  const pedidos = Array.isArray(data) ? data : data.content;
-  return pedidos.map(mapPedido);
+  // Durante la actualización, el backend anterior todavía responde con una lista.
+  if (Array.isArray(data)) {
+    const matches = data.filter(p => p.cliente.toLowerCase().includes(cliente.toLowerCase()));
+    const totalsByDate: AgendaTotals = {};
+    for (const p of matches) {
+      const date = p.fechaEntrega ?? "Sin fecha";
+      const day = totalsByDate[date] ??= { orders: 0, units: 0 };
+      day.orders++;
+      day.units += p.detalles?.reduce((n, item) => n + item.cantidad, 0) ?? 0;
+    }
+    return {
+      pedidos: matches.slice(page * size, (page + 1) * size).map(mapPedido),
+      totalElements: matches.length, totalPages: Math.ceil(matches.length / size), totalsByDate,
+    };
+  }
+  return {
+    pedidos: data.content.map(mapPedido), totalElements: data.totalElements,
+    totalPages: data.totalPages, totalsByDate: data.totalsByDate,
+  };
 }
 
 export async function obtenerResumenPedidosProgramadosApi(): Promise<ScheduledOrdersSummary> {

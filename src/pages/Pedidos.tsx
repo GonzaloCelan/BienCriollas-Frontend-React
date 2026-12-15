@@ -25,6 +25,8 @@ import {
   type EstadoBackend,
   type TipoPagoBackend,
   type ScheduledOrdersSummary,
+  type AgendaQuery,
+  type AgendaTotals,
 } from "../services/pedidosApi";
 import { ApiError } from "../services/httpClient";
 import {
@@ -118,6 +120,19 @@ function Pedidos() {
   const [busyOrders, setBusyOrders] = useState<ReadonlySet<number>>(new Set());
   const [scheduledOrders, setScheduledOrders] = useState<Pedido[]>([]);
   const [scheduledSummary, setScheduledSummary] = useState<ScheduledOrdersSummary>(EMPTY_SCHEDULED_SUMMARY);
+  const [query, setQuery] = useState<AgendaQuery>({ page: 0, size: 20, cliente: "" });
+  const [search, setSearch] = useState("");
+  useEffect(() => {
+    const cliente = search.trim();
+    if (cliente === query.cliente) return;
+    const timer = window.setTimeout(() => {
+      setQuery(prev => ({ ...prev, cliente, page: 0 }));
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [search, query.cliente]);
+  const [pagination, setPagination] = useState({
+    totalElements: 0, totalPages: 0, totalsByDate: {} as AgendaTotals,
+  });
   const [scheduledDate, setScheduledDate] = useState("");
   const [scheduledLoading, setScheduledLoading] = useState(true);
   const [scheduledError, setScheduledError] = useState("");
@@ -147,13 +162,13 @@ function Pedidos() {
     return carga;
   }, []);
 
-  const agenda = useRef({ view, scheduledDate });
+  const agenda = useRef({ view, scheduledDate, query });
   const versionAgenda = useRef(0);
   useLayoutEffect(() => {
     if (view !== agenda.current.view) versionLista.current++;
-    agenda.current = { view, scheduledDate };
+    agenda.current = { view, scheduledDate, query };
     versionAgenda.current++;
-  }, [view, scheduledDate]);
+  }, [view, scheduledDate, query]);
 
   const cargarPedidosProgramados = useCallback(async (silencioso = false) => {
     const version = ++versionAgenda.current;
@@ -165,24 +180,24 @@ function Pedidos() {
       // Las alertas del día solo necesitan el resumen.
       const [summary, orders] = await Promise.all([
         obtenerResumenPedidosProgramadosApi(),
-        mostrarAgenda ? obtenerPedidosProgramadosApi(fecha || undefined) : null,
+        mostrarAgenda ? obtenerPedidosProgramadosApi(fecha, agenda.current.query) : null,
       ]);
       if (version !== versionAgenda.current) return;
       setScheduledSummary(summary);
       if (orders) {
-        // Compatibilidad con servidores que todavía no incluyen detalles.
-        const completos = await Promise.all(orders.map(async pedido => {
-          if (pedido.items) return pedido;
-          try {
-            return { ...pedido, items: await cargarDetallePedido(pedido.id) };
-          } catch {
-            return pedido;
-          }
-        }));
-        if (version === versionAgenda.current) setScheduledOrders(completos);
+        const { pedidos: rows, ...meta } = orders;
+        const lastPage = Math.max(0, meta.totalPages - 1);
+        if (agenda.current.query.page > lastPage) {
+          setQuery(prev => ({ ...prev, page: lastPage }));
+          return;
+        }
+        setScheduledOrders(rows);
+        setPagination(meta);
       }
+
     } catch (scheduledLoadError) {
       if (version !== versionAgenda.current) return;
+      if (!silencioso) setScheduledOrders([]);
       console.error(scheduledLoadError);
       setScheduledError(
         scheduledLoadError instanceof Error
@@ -192,7 +207,7 @@ function Pedidos() {
     } finally {
       if (version === versionAgenda.current) setScheduledLoading(false);
     }
-  }, [cargarDetallePedido]);
+  }, []);
 
   const cargarTablero = useCallback(async (silencioso = false) => {
     if (agenda.current.view !== "TODAY") return;
@@ -234,7 +249,7 @@ function Pedidos() {
       0
     );
     return () => window.clearTimeout(task);
-  }, [scheduledDate, view, cargarPedidosProgramados]);
+  }, [scheduledDate, query, view, cargarPedidosProgramados]);
 
   useEffect(() => {
     function refreshOnFocus() {
@@ -488,10 +503,12 @@ function Pedidos() {
 
   async function handlePedidoCreado(pedido: Pedido, totalUnidades: number) {
     const programado = Boolean(pedido.fechaEntrega || pedido.scheduled);
-    const cambiaAgenda = programado ? view !== "SCHEDULED" || scheduledDate !== "" : view !== "TODAY";
+    const cambiaAgenda = programado ? view !== "SCHEDULED" || scheduledDate !== "" || query.page !== 0 || !!query.cliente : view !== "TODAY";
     if (programado) {
       setView("SCHEDULED");
       setScheduledDate("");
+      setSearch("");
+      setQuery(prev => prev.page || prev.cliente ? { ...prev, cliente: "", page: 0 } : prev);
     } else {
       setView("TODAY");
     }
@@ -675,8 +692,15 @@ function Pedidos() {
                   loading={scheduledLoading}
                   error={scheduledError}
                   selectedDate={scheduledDate}
-                  onDateChange={setScheduledDate}
-                  onClearDate={() => setScheduledDate("")}
+                  query={query}
+                  search={search}
+                  onSearch={setSearch}
+                  pagination={pagination}
+                  setQuery={setQuery}
+                  onDateChange={(date) => {
+                    setScheduledDate(date);
+                    setQuery(prev => ({ ...prev, page: 0 }));
+                  }}
                   onEdit={abrirEditorPedido}
                   onCancel={abrirConfirmacionCancelacion}
                   onChangePaymentStatus={cambiarEstadoPagoPedido}
