@@ -98,6 +98,10 @@ export type MermaVariedadDTO = {
 };
 
 export type EstadisticaResumenDTO = {
+  totalVendido: number;
+  totalVendidoAnterior: number | null;
+  desdeAnterior: string | null;
+  hastaAnterior: string | null;
   pedidosEntregados: number;
   empanadasVendidas: number;
   ticketPromedio: number;

@@ -1,4 +1,6 @@
 import {
+  ArrowDownRight,
+  ArrowUpRight,
   BarChart3,
   CalendarDays,
   ChevronDown,
@@ -61,6 +63,40 @@ function formatMoney(value?: number | null) {
     currency: "ARS",
     maximumFractionDigits: 0,
   }).format(value ?? 0);
+}
+
+function SalesComparison({ data }: { data: EstadisticaResumenDTO }) {
+  const { totalVendido, totalVendidoAnterior: previous, desdeAnterior, hastaAnterior } = data;
+  if (previous == null || !desdeAnterior || !hastaAnterior) {
+    return <span>Sin período comparable</span>;
+  }
+
+  const shortDate = (iso: string) => iso.split("-").reverse().join("/");
+  const range = desdeAnterior === hastaAnterior
+    ? shortDate(desdeAnterior)
+    : `${shortDate(desdeAnterior)} – ${shortDate(hastaAnterior)}`;
+  const detail = `${range} · ${formatMoney(previous)}`;
+  if (previous === 0) {
+    return <span title={detail}>Sin ventas en el período anterior</span>;
+  }
+
+  const change = (totalVendido - previous) / previous;
+  const direction = change > 0 ? "up" : change < 0 ? "down" : "flat";
+  const Arrow = change > 0 ? ArrowUpRight : ArrowDownRight;
+  const percent = change.toLocaleString("es-AR", {
+    style: "percent",
+    signDisplay: "exceptZero",
+    ...(Math.abs(change) < 0.001 ? { maximumSignificantDigits: 1 } : { maximumFractionDigits: 1 }),
+  });
+  return (
+    <span className="stats-sales-comparison" title={detail}>
+      <b data-direction={direction}>
+        {change !== 0 && <Arrow size={13} aria-hidden="true" />}
+        {percent}
+      </b>
+      vs. {range}
+    </span>
+  );
 }
 
 function formatPercent(value?: number | null) {
@@ -507,6 +543,13 @@ function Estadisticas() {
             <small>EN NÚMEROS</small>
             <h3>Ventas</h3>
             <span>{periodo === "hoy" ? "Día seleccionado" : periodo === "ultimos7" ? "Últimos 7 días" : periodo === "mes" ? "Mes seleccionado" : "Año seleccionado"}</span>
+          </div>
+          <div className="stats-strip__metric stats-strip__sales">
+            <small>TOTAL VENDIDO</small>
+            <strong>{loading || estadistica?.totalVendido == null ? "—" : formatMoney(estadistica.totalVendido)}</strong>
+            {!loading && estadistica?.totalVendido != null
+              ? <SalesComparison data={estadistica} />
+              : <span>{loading ? "Calculando..." : "Importe no disponible"}</span>}
           </div>
           <div className="stats-strip__metric">
             <small>PEDIDOS ENTREGADOS</small>
